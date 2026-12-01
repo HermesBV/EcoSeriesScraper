@@ -33,6 +33,8 @@ PUBLICACIONES = {
     "indec-salarios": r"Índice de salarios",
     "indec-pib": r"Informe de avance del nivel de actividad",
     "indec-cin": r"Balanza de pagos, posición de inversión internacional",
+    # Se recalcula con cada EMAE por letra.
+    "iiep-actividad-provincial": r"Estimador mensual de actividad económica",
 }
 
 

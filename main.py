@@ -21,6 +21,8 @@ from tools import corrida
 # tiempo), lo que corrió antes ya quedó escrito. El IED carga ocho libros y 500 hojas.
 # La incertidumbre del IIEP lee hojas de otros scrapers (INDEC, BCRA, Ámbito, FRED): va después de todos.
 AL_FINAL = ("scraper_IIEP_incertidumbre", "scraper_IED")
+# Scrapers que leen la hoja de otro (con tools.lote.leer_hoja): corren justo después de él.
+DESPUES_DE = {"scraper_IIEP_actividad_provincial": "scraper_INDEC_emae"}
 HOJA_ESTADO = "Estado corrida"
 PAQUETES = ("numpy", "openpyxl", "pandas", "pypdf", "requests", "certifi", "tqdm", "xlrd")
 
@@ -34,7 +36,11 @@ def descubrir_scrapers() -> list[str]:
             "scraper_BCRA_comunicaciones", "scraper_MECON_hacienda",
         }
     )
-    return [n for n in nombres if n not in AL_FINAL] + [n for n in AL_FINAL if n in nombres]
+    orden = [n for n in nombres if n not in DESPUES_DE]
+    for dependiente, previo in DESPUES_DE.items():
+        if dependiente in nombres:
+            orden.insert(orden.index(previo) + 1 if previo in orden else len(orden), dependiente)
+    return [n for n in orden if n not in AL_FINAL] + [n for n in AL_FINAL if n in orden]
 
 
 def agrupar(modulos: list[str], tamano: int) -> list[list[str]]:

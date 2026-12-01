@@ -21,6 +21,7 @@ scrapers/scraper_IIEP_reservas_internacionales.py
 scrapers/scraper_IIEP_restriccion_cambiaria.py
 scrapers/semilla_IIEP_incertidumbre.py
 scrapers/iiep_incertidumbre_fuentes.py
+scrapers/scraper_IIEP_actividad_provincial.py
 scrapers/scraper_INDEC_emae.py
 scrapers/scraper_INDEC_sipm.py
 scrapers/scraper_INDEC_isac.py
@@ -103,6 +104,10 @@ El inventario publica `ITCRB Estados Unidos (mensual)` como serie adicional, con
 `semilla_IIEP_incertidumbre.py` publica el índice de incertidumbre multidimensional (primer componente principal de quince variables, en desvíos estándar), su versión reducida de diez variables, la versión Google Trends (doce búsquedas) y la contribución de cada variable. Es una semilla (`docs/semillas.md`, caso b) con los parámetros del documento congelados; los meses nuevos los agrega Hermes recargando su Excel actualizado.
 
 `iiep_incertidumbre_fuentes.py` reconstruye desde sus fuentes las quince variables del índice de incertidumbre, con la metodología del Excel de los autores: inflación (INDEC, con la historia empalmada del Excel hasta 2016) y su incertidumbre (aproximación recursiva al UC-SV de Stock y Watson), brecha y volatilidades del A3500 y del blue (BCRA y Ámbito), volatilidad de la BAIBAR y la BADLAR (BCRA), volatilidad del MERVAL (Garman–Klass: Ámbito y, desde octubre de 2026, el MSCI MERVAL de BYMA), riesgo país y su volatilidad (Ámbito), VIX (FRED), confianza del consumidor y en el gobierno (UTDT), EPU (policyuncertainty.com) y Google Trends. Devuelve la transformación mensual previa a la estandarización; no escribe la base. `python -m scrapers.iiep_incertidumbre_fuentes --validar <xlsx>` compara cada variable con «Variables Procesadas».
+
+## Actividad provincial
+
+`scraper_IIEP_actividad_provincial.py` (código `iiep-actividad-provincial`) publica el índice mensual de actividad de las 24 provincias (Buenos Aires partida en Partidos del GBA y Resto) y su agregado nacional, desde 2022: el EMAE por letra del INDEC desestacionalizado con X-13ARIMA-SEATS, ponderado por el VAB de 2004 y por el empleo asalariado registrado privado de cada jurisdicción en 2022 (OEDE/SIPA), sin administración pública. Corre justo después del EMAE (`DESPUES_DE` en `main.py`) y recalcula toda la serie cada mes. X-13 es el binario del Census (build 61): `tools/x13.py` lo toma de `X13_BINARIO` o de `~/.local/share/seriesm/x13/` y, si falta, lo baja y verifica su sha256; sin binario el scraper falla sin tocar la hoja. Detalle y validación en `docs/metodo_actividad_provincial_IIEP.md`.
 
 ## Otras fuentes
 

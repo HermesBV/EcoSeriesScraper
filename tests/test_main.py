@@ -11,11 +11,17 @@ class MainTests(unittest.TestCase):
         modulos = main.descubrir_scrapers()
         self.assertEqual(modulos[-1], "scraper_IED")
         self.assertEqual(modulos[-2], "scraper_IIEP_incertidumbre")   # lee hojas de los demás
-        self.assertEqual(sorted(modulos[:-2]), modulos[:-2])
+        independientes = [n for n in modulos[:-2] if n not in main.DESPUES_DE]
+        self.assertEqual(sorted(independientes), independientes)
         grupos = main.agrupar(modulos, 10)
         self.assertEqual(grupos[-1], ["scraper_IED"])
         self.assertTrue(all(len(grupo) <= 10 for grupo in grupos))
         self.assertEqual([nombre for grupo in grupos for nombre in grupo], modulos)
+
+    def test_los_que_leen_otra_hoja_corren_despues_de_su_fuente(self) -> None:
+        modulos = main.descubrir_scrapers()
+        for dependiente, previo in main.DESPUES_DE.items():
+            self.assertEqual(modulos.index(dependiente), modulos.index(previo) + 1)
 
     def test_la_copia_deja_pasar_todo_y_guarda_los_avisos(self) -> None:
         salida = io.StringIO()
