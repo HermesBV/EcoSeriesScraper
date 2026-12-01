@@ -41,6 +41,15 @@ DOCUMENTO = (
     "LXI Reunión Anual de la Asociación Argentina de Economía Política (AAEP), Facultad de Ciencias Económicas, "
     "Universidad Nacional de Tucumán, 18 al 20 de noviembre de 2026."
 )
+# Puntajes de acceso de la escala del documento. Uno nuevo se agrega acá a propósito, no por un error de tipeo.
+ACCESOS_VALIDOS = (0, 5, 25, 50, 90, 92, 95, 96, 100)
+# Tope del recargo (impuesto PAIS más percepción, en % del tipo de cambio oficial): el máximo histórico fue 95.
+RECARGO_MAXIMO = 200
+# La historia del documento (2006-01 a 2026-08) no se toca: su huella son los 248 meses de R, A y T.
+HISTORIA_HASTA = pd.Timestamp("2026-08-01")
+HUELLA_HISTORIA = "9d5e15196ad526e683625cc9ad431d7fdbcf8b09a06df66661f0aedae0a85707"
+CLAVES = {"acceso": {"vigencia": str, "norma": str, "A": (int, float), "regla": str},
+          "impuestos": {"vigencia": str, "PAIS": (int, float), "percepcion": (int, float), "cambio": str}}
 COLUMNAS = {
     "r": "Índice de restricción (R)",
     "a": "Puntaje de acceso (A)",
@@ -48,8 +57,23 @@ COLUMNAS = {
 }
 
 
-def leer_eventos(ruta: Path = EVENTOS) -> dict:
+def leer_eventos(ruta: Path = EVENTOS, hoy: pd.Timestamp | None = None) -> dict:
+    """Los eventos del JSON, controlados: un error de carga frena la corrida antes de publicar nada."""
     eventos = json.loads(ruta.read_text(encoding="utf-8"))
+    hoy = pd.Timestamp.today().normalize() if hoy is None else hoy
+    for tipo, claves in CLAVES.items():
+        for evento in eventos[tipo]:
+            for clave, clase in claves.items():
+                if clave not in evento:
+                    raise ValueError(f"Al evento de {tipo} {evento.get('vigencia', evento)} le falta «{clave}»")
+                if isinstance(evento[clave], bool) or not isinstance(evento[clave], clase):
+                    raise ValueError(f"En el evento de {tipo} {evento['vigencia']}, «{clave}» no es del tipo esperado")
+            pd.Timestamp(evento["vigencia"])
+    revisado = pd.Timestamp(eventos["revisado_hasta"])
+    if revisado > hoy:
+        raise ValueError(f"revisado_hasta ({revisado:%Y-%m-%d}) no puede ser posterior a hoy")
+    if revisado < HISTORIA_HASTA + pd.offsets.MonthEnd(0):
+        raise ValueError(f"revisado_hasta ({revisado:%Y-%m-%d}) no puede ser anterior al fin de la historia del documento")
     for tipo in ("acceso", "impuestos"):
         fechas = [pd.Timestamp(e["vigencia"]) for e in eventos[tipo]]
         if fechas != sorted(fechas) or len(set(fechas)) != len(fechas):
@@ -57,15 +81,39 @@ def leer_eventos(ruta: Path = EVENTOS) -> dict:
         if fechas[0] > INICIO:
             raise ValueError(f"Los eventos de {tipo} tienen que empezar a regir el {INICIO:%Y-%m-%d} o antes")
     for evento in eventos["acceso"]:
-        if not 0 <= evento["A"] <= 100:
-            raise ValueError(f"Puntaje de acceso fuera de 0–100: {evento}")
+        if evento["A"] not in ACCESOS_VALIDOS:
+            raise ValueError(f"Puntaje de acceso {evento['A']} fuera de la escala {ACCESOS_VALIDOS}: {evento['vigencia']}")
     for evento in eventos["impuestos"]:
         if evento["PAIS"] < 0 or evento["percepcion"] < 0:
-            raise ValueError(f"Alícuota negativa: {evento}")
-    provisorio = eventos.get("provisorio")
-    if provisorio and pd.Timestamp(provisorio["desde"]) > pd.Timestamp(eventos["revisado_hasta"]):
-        raise ValueError("provisorio.desde no puede ser posterior a revisado_hasta")
+            raise ValueError(f"Alícuota negativa: {evento['vigencia']}")
+        if evento["PAIS"] + evento["percepcion"] > RECARGO_MAXIMO:
+            raise ValueError(f"Recargo de {evento['PAIS'] + evento['percepcion']} % (tope {RECARGO_MAXIMO}): "
+                             f"{evento['vigencia']}")
     return eventos
+
+
+def huella(serie: pd.DataFrame) -> str:
+    """sha256 de R, A y T de la historia del documento, con el formato con que se publican."""
+    import hashlib
+
+    def texto(valor: object, formato: str) -> str:
+        return "" if pd.isna(valor) else format(valor, formato)
+
+    historia = serie[serie["fecha"] <= HISTORIA_HASTA]
+    lineas = [f"{fila.fecha:%Y-%m};{texto(fila[COLUMNAS['r']], '.6f')};{texto(fila[COLUMNAS['a']], '.1f')};"
+              f"{texto(fila[COLUMNAS['t']], '.6f')}" for _, fila in historia.iterrows()]
+    return hashlib.sha256("\n".join(lineas).encode()).hexdigest()
+
+
+def controlar(serie: pd.DataFrame, publicada: pd.DataFrame | None) -> None:
+    """La historia del documento no cambia y no se pierden meses ya publicados."""
+    if huella(serie) != HUELLA_HISTORIA:
+        raise ValueError("Los eventos cambian la historia del documento (2006-01 a 2026-08): revisar el JSON")
+    if publicada is not None and len(publicada):
+        ultimo = pd.to_datetime(publicada["fecha"]).max()
+        if serie["fecha"].max() < ultimo:
+            raise ValueError(f"La serie llegaría hasta {serie['fecha'].max():%Y-%m}, antes que lo publicado "
+                             f"({ultimo:%Y-%m}): revisado_hasta no puede ir hacia atrás")
 
 
 def _vigente(eventos: list[dict], dia: pd.Timestamp) -> dict:
@@ -156,6 +204,11 @@ def filas_indice(serie: pd.DataFrame) -> pd.DataFrame:
 def procesar() -> dict[str, object]:
     eventos = leer_eventos()
     serie = calcular(eventos)
+    try:
+        publicada = pd.read_excel(ARCHIVO_BD, sheet_name=HOJA)
+    except (FileNotFoundError, ValueError):
+        publicada = None
+    controlar(serie, publicada)
     tabla = tabla_eventos(eventos)
     serie.attrs[SOLO_FECHAS_DE_LA_FUENTE] = True
     tabla.attrs[SOLO_FECHAS_DE_LA_FUENTE] = True

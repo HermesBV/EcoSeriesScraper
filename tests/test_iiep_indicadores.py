@@ -81,11 +81,48 @@ class RestriccionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "orden de vigencia"):
                 restriccion.leer_eventos(ruta)
 
-    def test_lo_provisorio_es_interno(self) -> None:
-        self.assertEqual(self.eventos["provisorio"]["desde"], "2026-09-01")   # queda en el JSON, sin mostrarse
+    def test_nada_interno_en_el_json_ni_en_el_indice(self) -> None:
+        crudo = restriccion.EVENTOS.read_text(encoding="utf-8")
         filas = restriccion.filas_indice(restriccion.calcular(self.eventos)).astype(str)
-        for texto in ("rovisori", "Toledo"):
+        for texto in ("rovisori", "Toledo", "repositorio de los autores"):
+            self.assertNotIn(texto, crudo)
             self.assertFalse(filas.apply(lambda c: c.str.contains(texto)).any().any(), texto)
+
+    def leer(self, eventos: dict, hoy: str = "2026-12-01") -> dict:
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "eventos.json"
+            ruta.write_text(json.dumps(eventos), encoding="utf-8")
+            return restriccion.leer_eventos(ruta, hoy=pd.Timestamp(hoy))
+
+    def test_errores_de_carga_en_el_json_frenan_antes_de_publicar(self) -> None:
+        casos = [
+            (lambda e: e["acceso"][-1].update(A=7), "escala"),
+            (lambda e: e["acceso"][-1].update(A="5"), "tipo"),
+            (lambda e: e["acceso"][-1].pop("norma"), "le falta"),
+            (lambda e: e["impuestos"][5].update(percepcion=350), "tope"),           # 35 tipeado como 350
+            (lambda e: e.update(revisado_hasta="2062-11-30"), "posterior a hoy"),
+            (lambda e: e.update(revisado_hasta="2025-11-30"), "anterior al fin"),
+        ]
+        for cambiar, mensaje in casos:
+            eventos = copy.deepcopy(self.eventos)
+            cambiar(eventos)
+            with self.assertRaisesRegex(ValueError, mensaje):
+                self.leer(eventos)
+
+    def test_la_historia_del_documento_esta_congelada(self) -> None:
+        restriccion.controlar(self.serie.reset_index(), None)
+        for cambio in ((3, 25), (-1, 50)):   # un puntaje histórico cambiado, o el 5 de 2025 tipeado como 50
+            eventos = copy.deepcopy(self.eventos)
+            eventos["acceso"][cambio[0]]["A"] = cambio[1]
+            with self.assertRaisesRegex(ValueError, "historia del documento"):
+                restriccion.controlar(restriccion.calcular(eventos), None)
+
+    def test_revisado_hasta_no_va_hacia_atras(self) -> None:
+        publicada = self.serie.reset_index()
+        eventos = copy.deepcopy(self.eventos)
+        eventos["revisado_hasta"] = "2026-10-15"
+        with self.assertRaisesRegex(ValueError, "hacia atrás"):
+            restriccion.controlar(restriccion.calcular(eventos), publicada)
 
     def test_tabla_de_eventos_una_fila_por_fecha(self) -> None:
         tabla = restriccion.tabla_eventos(self.eventos)

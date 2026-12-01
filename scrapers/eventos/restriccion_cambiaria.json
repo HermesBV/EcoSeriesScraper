@@ -2,10 +2,6 @@
   "_como_se_edita": "Cuando el BCRA cambia la compra de dólares para atesoramiento de personas humanas, o ARCA un impuesto o percepción sobre esa compra: agregar el evento con su fecha de vigencia y mover revisado_hasta. Si nada cambió, mover sólo revisado_hasta. La serie se calcula por código y llega hasta el último mes que termina antes o en revisado_hasta: si nadie lo mueve, la serie se detiene y el calendario la marca atrasada. Criterio de los puntajes: anexo «Household Dollar-Purchase Restriction Index» del documento de trabajo. Sólo cuentan las normas que cambian la compra ordinaria para atesoramiento; las reiteraciones y las restricciones a otras operaciones (A 8332, A 8336, A 8417: declaraciones juradas y restricciones cruzadas con títulos) no cambian el puntaje.",
   "revisado_hasta": "2026-11-30",
   "revision": "Comunicaciones «A» 8460 a 8516 (hasta el 30/11/2026) y resoluciones de ARCA: ninguna cambia la compra para atesoramiento ni sus impuestos desde la A 8226 y la RG 5672 (14/04/2025).",
-  "provisorio": {
-    "desde": "2026-09-01",
-    "motivo": "la historia hasta 2026-08 es la del documento; desde 2026-09 la extendió el equipo de Series Macro, sin cambios de regla, y queda provisoria hasta que la confirme el repositorio de los autores, que define con qué criterio cada Comunicación cambia el puntaje."
-  },
   "acceso": [
     {
       "vigencia": "2006-01-01",
