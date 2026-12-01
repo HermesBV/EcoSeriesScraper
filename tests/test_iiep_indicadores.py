@@ -79,6 +79,11 @@ class RestriccionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "orden de vigencia"):
                 restriccion.leer_eventos(ruta)
 
+    def test_los_meses_extendidos_quedan_provisorios(self) -> None:
+        self.assertEqual(self.eventos["provisorio"]["desde"], "2026-09-01")
+        filas = restriccion.filas_indice(restriccion.calcular(self.eventos), self.eventos["provisorio"])
+        self.assertTrue(filas["Descripción"].str.contains("Desde 09/2026 los valores son provisorios").all())
+
     def test_tabla_de_eventos_una_fila_por_fecha(self) -> None:
         tabla = restriccion.tabla_eventos(self.eventos)
         self.assertTrue(tabla["fecha"].is_unique)
@@ -98,11 +103,13 @@ class IncertidumbreTests(unittest.TestCase):
 
     def test_los_parametros_salen_del_pca_de_la_muestra(self) -> None:
         for version, columnas in incertidumbre.VERSIONES.items():
-            otra = incertidumbre.congelar_version(self.referencia, columnas)
+            otra = incertidumbre.congelar_version(self.referencia.dropna(subset=columnas), columnas)
             guardada = self.parametros["versiones"][version]
             np.testing.assert_allclose(otra["coeficientes"], guardada["coeficientes"], atol=1e-12)
         principal = self.parametros["versiones"]["principal"]
         self.assertEqual(round(principal["varianza_pc1_pct"], 3), 38.806)
+        self.assertEqual(round(self.parametros["versiones"]["reducida"]["varianza_pc1_pct"], 3), 51.971)
+        self.assertEqual(round(self.parametros["versiones"]["gt"]["varianza_pc1_pct"], 3), 60.406)
         self.assertEqual(self.parametros["muestra"], {"desde": "2004-01", "hasta": "2026-04", "meses": 268})
         coeficientes = dict(zip(principal["variables"], principal["coeficientes"]))
         for variable, valor in COEFICIENTES_DOCUMENTO.items():
@@ -110,14 +117,14 @@ class IncertidumbreTests(unittest.TestCase):
 
     def test_reproduce_el_indice_publicado(self) -> None:
         calculado = incertidumbre.calcular(self.referencia, self.parametros).set_index("fecha")
-        publicado = pd.DataFrame(self.parametros["publicado"])
-        publicado["fecha"] = pd.to_datetime(publicado["fecha"])
-        publicado = publicado.set_index("fecha")
         for version, columna in incertidumbre.COLUMNA_INDICE.items():
-            np.testing.assert_allclose(calculado[columna], publicado[version], atol=1e-9)
-        contribuciones = calculado[[c for c in calculado if c.startswith("Contribución: ")]]
-        self.assertEqual(contribuciones.shape[1], 15)
-        np.testing.assert_allclose(contribuciones.sum(axis=1), calculado[INDICE], atol=1e-9)
+            publicado = self.parametros["publicado"][version]
+            fechas = pd.to_datetime(publicado["fecha"])
+            np.testing.assert_allclose(calculado[columna].reindex(fechas), publicado["z"], atol=1e-9)
+            self.assertEqual(int(calculado[columna].notna().sum()), len(fechas))   # 268, 268 y 264 meses
+        contribuciones = calculado[[c for c in calculado if c.startswith("Contribución: ")]].dropna()
+        self.assertEqual(contribuciones.shape, (268, 15))
+        np.testing.assert_allclose(contribuciones.sum(axis=1), calculado[INDICE].dropna(), atol=1e-9)
 
     def con_mes_nuevo(self, valores: dict | None = None) -> pd.DataFrame:
         """La muestra renormalizada como z sobre una historia más larga, más un mes nuevo."""
@@ -139,6 +146,12 @@ class IncertidumbreTests(unittest.TestCase):
         z = (0.5 - np.array(p["media"])) / np.array(p["desvio"])
         esperado = (z @ np.array(p["coeficientes"]) - p["media_pc1"]) / p["desvio_pc1"]
         self.assertAlmostEqual(calculado[INDICE].iloc[-1], esperado, places=9)
+
+    def test_la_version_gt_sin_terminos_nuevos_queda_en_su_muestra(self) -> None:
+        nuevo = self.con_mes_nuevo().drop(columns=list(incertidumbre.VARIABLES_GT))
+        calculado = incertidumbre.calcular(incertidumbre.reanclar(nuevo, self.parametros), self.parametros)
+        gt = calculado.set_index("fecha")[incertidumbre.COLUMNA_INDICE["gt"]].dropna()
+        self.assertEqual((len(gt), gt.index.max()), (264, pd.Timestamp("2025-12-01")))
 
     def test_un_mes_incompleto_no_entra(self) -> None:
         reanclado = incertidumbre.reanclar(self.con_mes_nuevo({"GT (Z)": np.nan}), self.parametros)
@@ -217,9 +230,9 @@ class CargaTests(unittest.TestCase):
         entrada = semillas.cargar("semilla_IIEP_incertidumbre", paso="Hermes")
         self.assertEqual((entrada["desde"], entrada["hasta"], entrada["fechas"]), ("2004-01-01", "2026-04-01", 268))
         serie = pd.read_excel(self.bd, sheet_name=incertidumbre.HOJA)
-        self.assertEqual(serie.shape, (268, 18))
+        self.assertEqual(serie.shape, (268, 19))
         indice = self.indice()
-        self.assertEqual(len(indice), 17)
+        self.assertEqual(len(indice), 18)
         self.assertTrue((indice["Clasificación"] != "fuente").all())
 
 

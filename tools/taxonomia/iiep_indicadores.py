@@ -5,7 +5,8 @@ Alcance: las fuentes completas ``iiep-restriccion`` y ``iiep-incertidumbre`` (po
 Árbol:
 
     Sector externo > Restricción a la compra de dólares   Índice | Componentes > Puntaje de acceso, Recargo impositivo
-    Mercados financieros > Incertidumbre multidimensional Índice | Versión reducida | Contribuciones > una por variable
+    Mercados financieros > Incertidumbre multidimensional Índice | Versión reducida | Versión Google Trends |
+                                                          Contribuciones > una por variable
 
 La incertidumbre va en «Mercados financieros», junto al riesgo país y el VIX, porque la mayor parte de
 su varianza es volatilidad cambiaria, de tasas y bursátil; no hay un tema propio de expectativas.
@@ -43,6 +44,9 @@ def _incertidumbre(serie: Serie) -> Clasificacion | None:
     if serie.variable == "incertidumbre-reducido-z":
         return Clasificacion(tema="Mercados financieros", indicador=INCERTIDUMBRE, cobertura="Versión reducida",
                              nombre="Índice de incertidumbre multidimensional, versión reducida")
+    if serie.variable == "incertidumbre-gt-z":
+        return Clasificacion(tema="Mercados financieros", indicador=INCERTIDUMBRE, cobertura="Versión Google Trends",
+                             nombre="Índice de incertidumbre multidimensional, versión Google Trends")
     prefijo = "incertidumbre-contribucion-"
     if serie.variable.startswith(prefijo) and serie.columna.startswith("Contribución: "):
         variable = serie.columna.removeprefix("Contribución: ")

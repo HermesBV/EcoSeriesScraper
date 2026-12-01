@@ -109,11 +109,14 @@ def tabla_eventos(eventos: dict) -> pd.DataFrame:
     return datos.reindex(columns=["fecha", *columnas])
 
 
-def filas_indice(serie: pd.DataFrame) -> pd.DataFrame:
+def filas_indice(serie: pd.DataFrame, provisorio: dict | None = None) -> pd.DataFrame:
     comun = (
         " Por mes, con las reglas vigentes el último día. Cálculo propio a partir de las Comunicaciones del BCRA y de "
         "las resoluciones de AFIP/ARCA, con el criterio de los autores."
     )
+    if provisorio:
+        desde = pd.Timestamp(provisorio["desde"])
+        comun += f" Desde {desde:%m/%Y} los valores son provisorios: {provisorio['motivo']}"
     definiciones = {
         "r": ("restriccion-r-m", "Índice de restricción a la compra de dólares para atesoramiento",
               "Índice 0–100",
@@ -155,7 +158,7 @@ def procesar() -> dict[str, object]:
     tabla.attrs[SOLO_FECHAS_DE_LA_FUENTE] = True
     guardar_datos_preservando_formato(ARCHIVO_BD, {HOJA: serie, HOJA_EVENTOS: tabla}, {HOJA: "M", HOJA_EVENTOS: "D"},
                                       {HOJA, HOJA_EVENTOS})
-    generar(filas_indice(serie))
+    generar(filas_indice(serie, eventos.get("provisorio")))
     resumen = {"meses": len(serie), "eventos": len(tabla), "hasta": serie["fecha"].max(),
                "ultimo_R": serie[COLUMNAS["r"]].iloc[-1]}
     print(f"IIEP restricción cambiaria terminado: {resumen}", flush=True)

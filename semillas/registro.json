@@ -40,7 +40,8 @@
       "Contribución: VIX",
       "Contribución: Incertidumbre de política económica (EPU)",
       "Contribución: Búsquedas en Google (Google Trends)",
-      "Índice de incertidumbre, versión reducida (z)"
+      "Índice de incertidumbre, versión reducida (z)",
+      "Índice de incertidumbre, versión Google Trends (z)"
     ],
     "desde": "2004-01-01",
     "hasta": "2026-04-01",
