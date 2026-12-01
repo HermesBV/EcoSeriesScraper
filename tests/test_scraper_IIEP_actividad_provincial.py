@@ -75,7 +75,7 @@ class IndiceTests(unittest.TestCase):
         sa = leer("sa_excel.csv")
         calculado = scraper.calcular_indice(sa)
         esperado = excel("indice_excel.csv", "fecha")
-        self.assertEqual(list(calculado.columns), ["fecha", *scraper.COLUMNAS])
+        self.assertEqual(list(calculado.columns), ["fecha", *scraper.COLUMNAS, *scraper.AGREGADOS])
         self.assertEqual(len(calculado), 57)
         self.assertLess(diferencia_relativa(calculado, esperado), 1e-12)
 
@@ -109,7 +109,7 @@ class IndiceTests(unittest.TestCase):
     def test_inventario_una_fila_por_serie_con_ids_estables(self):
         sa = leer("sa_excel.csv")
         filas = scraper.filas_indice(scraper.calcular_indice(sa))
-        self.assertEqual(len(filas), 26)
+        self.assertEqual(len(filas), 28)
         self.assertTrue(filas["ID"].is_unique)
         self.assertIn("actividad-provincial-tierra-del-fuego-m", set(filas["ID"]))
         self.assertIn("actividad-provincial-nacional-m", set(filas["ID"]))
@@ -230,3 +230,28 @@ class CorridaRealTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AgregadosExcelTests(unittest.TestCase):
+    """Total de Buenos Aires (columna BG) y cuenta de jurisdicciones por encima de junio 2022 (CE) del Excel."""
+
+    def test_como_el_excel(self):
+        indice = excel("indice_excel.csv", "fecha").reset_index()   # los niveles B:AA del Excel
+        calculado = scraper.sumar_agregados(indice).set_index("fecha")
+        esperado = leer("agregados_excel.csv")
+        cuenta = esperado["jurisdicciones_por_encima"].dropna()
+        self.assertEqual((len(cuenta), cuenta.index.min()), (49, pd.Timestamp("2022-07-01")))
+        np.testing.assert_array_equal(calculado.loc[cuenta.index, scraper.POR_ENCIMA], cuenta)
+        pba = esperado["pba_por_encima"].dropna()
+        np.testing.assert_array_equal((calculado.loc[pba.index, scraper.TOTAL_BA] > 100).astype(int), pba)
+        self.assertTrue(calculado.loc[:"2022-06-01", scraper.POR_ENCIMA].isna().all())
+        self.assertAlmostEqual(calculado.loc["2022-06-01", scraper.TOTAL_BA], 100.0, places=12)
+        self.assertTrue(calculado[scraper.POR_ENCIMA].dropna().between(0, 24).all())
+
+    def test_el_indice_trae_las_dos_series_nuevas(self):
+        indice = excel("indice_excel.csv", "fecha").reset_index()
+        filas = scraper.filas_indice(scraper.sumar_agregados(indice)).set_index("ID")
+        self.assertEqual(filas.loc["actividad-provincial-provincia-de-buenos-aires-total-m", "Unidad"],
+                         scraper.UNIDAD_TOTAL_BA)
+        self.assertEqual(filas.loc["actividad-provincial-jurisdicciones-por-encima-de-junio-2022-m", "Unidad"],
+                         scraper.UNIDAD_POR_ENCIMA)

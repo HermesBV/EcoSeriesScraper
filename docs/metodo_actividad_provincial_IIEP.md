@@ -1,10 +1,18 @@
 # Actividad Provincial (IIEP)
 
-Índice mensual de actividad por jurisdicción desde enero de 2022: las 24 provincias (Buenos Aires partida en Partidos del GBA y Resto de Buenos Aires) y un agregado nacional del mismo cálculo. Reproduce la hoja «2. Actividad Provincial» del Excel «Actividad provincial .xlsx» del IIEP. Autor: Joaquín Waldman (IIEP, UBA-CONICET).
+Índice mensual de actividad por jurisdicción desde enero de 2022: las 24 jurisdicciones, 23 provincias y CABA (Buenos Aires partida en Partidos del GBA y Resto de Buenos Aires) y un agregado nacional del mismo cálculo. Reproduce la hoja «2. Actividad Provincial» del Excel «Actividad provincial .xlsx» del IIEP. Autor: Joaquín Waldman (IIEP, UBA-CONICET).
 
-- Código fuente `iiep-actividad-provincial`, hoja `IIEP Actividad Provincial M`, 26 series (`actividad-provincial-<jurisdicción>-m`, `actividad-provincial-nacional-m`).
-- Unidad: «Índice (EMAE 2004=100, ponderado por empleo provincial)», en niveles y sin redondear. La web ofrece además la base junio 2022 = 100, como el Excel.
+- Código fuente `iiep-actividad-provincial`, hoja `IIEP Actividad Provincial M`, 28 series (`actividad-provincial-<jurisdicción>-m`, `actividad-provincial-nacional-m` y las dos derivadas de abajo).
+- Unidad: «Índice ponderado (EMAE desestacionalizado; nivel no comparable entre jurisdicciones)», en niveles y sin redondear. La web ofrece además la base junio 2022 = 100, como el Excel.
 - `scraper_IIEP_actividad_provincial.py` corre justo después de `scraper_INDEC_emae.py` (`DESPUES_DE` en `main.py`) y lee su hoja `INDEC EMAE Tabla Letras 9e569` con `tools.lote.leer_hoja`.
+
+
+## Dos series derivadas, como en el Excel
+
+- **Provincia de Buenos Aires (total)** (`actividad-provincial-provincia-de-buenos-aires-total-m`, base junio 2022 = 100): el promedio simple de Partidos del GBA y Resto de Buenos Aires, cada uno en base junio 2022 = 100. Es como la arma el Excel en la columna BG de «2. Actividad provincial»; no pondera por el tamaño de cada tramo.
+- **Jurisdicciones por encima de junio 2022** (`actividad-provincial-jurisdicciones-por-encima-de-junio-2022-m`, de 0 a 24): cuántas de las 24 jurisdicciones (CABA, Buenos Aires completa y las otras 22 provincias) tienen su índice base junio 2022 = 100 por encima de 100, desde julio de 2022 (columnas BF:CC y CE del Excel). Se verifica contra el Excel mes a mes (`tests/`).
+
+Los niveles de cada jurisdicción tienen su propia escala (los pesos de cada una no suman 1: de 0,880 en Formosa a 1,722 en Santa Cruz), así que no se comparan entre jurisdicciones: se comparan variaciones.
 
 ## Fórmula
 

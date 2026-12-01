@@ -45,7 +45,8 @@ CODIGO = "iiep-actividad-provincial"
 HOJA_EMAE = "INDEC EMAE Tabla Letras 9e569"
 URL_EMAE = "https://www.indec.gob.ar/ftp/cuadros/economia/sh_emae_actividad_base2004.xls"
 INICIO = pd.Timestamp("2022-01-01")
-UNIDAD = "Índice (EMAE 2004=100, ponderado por empleo provincial)"
+INICIO_SA = pd.Timestamp("2004-01-01")
+UNIDAD = "Índice ponderado (EMAE desestacionalizado; nivel no comparable entre jurisdicciones)"
 LETRAS = tuple("ABCDEFGHIJKMNO")
 NACIONAL = "Nacional (agregado)"
 # Cifras significativas con que entra a X-13 cada valor del EMAE por letra. automdl (modelo ARIMA y
@@ -102,6 +103,34 @@ JURISDICCIONES = tuple(EMPLEO_2022)
 COLUMNAS = (*JURISDICCIONES, NACIONAL)
 
 
+# Dos series del Excel de Waldman, hoja «2. Actividad provincial», que se derivan de las 26:
+# - BG: Buenos Aires completa como el promedio simple de Partidos del GBA y Resto de Buenos Aires, cada uno en
+#   base junio 2022 = 100 (columnas AF y AG);
+# - CE: cuántas de las 24 jurisdicciones (CABA, Buenos Aires completa y las 22 provincias restantes) están por
+#   encima de junio 2022 (BF:CC, «1 si la base junio 2022 pasa de 100»), desde julio de 2022.
+BASE_RELATIVA = pd.Timestamp("2022-06-01")
+DESDE_CUENTA = pd.Timestamp("2022-07-01")
+TOTAL_BA = "Provincia de Buenos Aires (total)"
+POR_ENCIMA = "Jurisdicciones por encima de junio 2022"
+PARTES_BA = ("Partidos del GBA", "Resto de Buenos Aires")
+AGREGADOS = (TOTAL_BA, POR_ENCIMA)
+UNIDAD_TOTAL_BA = "Índice base junio 2022 = 100"
+UNIDAD_POR_ENCIMA = "Cantidad de jurisdicciones (de 0 a 24)"
+
+
+def sumar_agregados(serie: pd.DataFrame) -> pd.DataFrame:
+    """Agrega a ``serie`` (``fecha`` y las 26 columnas) el total de Buenos Aires y la cuenta de jurisdicciones."""
+    datos = serie.set_index("fecha")
+    if BASE_RELATIVA not in datos.index:
+        raise ValueError(f"La serie no trae {BASE_RELATIVA:%Y-%m}, la base de los agregados")
+    jurisdicciones = [c for c in JURISDICCIONES]
+    base = datos[jurisdicciones] / datos.loc[BASE_RELATIVA, jurisdicciones] * 100
+    total = (base[PARTES_BA[0]] + base[PARTES_BA[1]]) / 2
+    veinticuatro = base.drop(columns=list(PARTES_BA)).assign(**{TOTAL_BA: total})
+    cuenta = (veinticuatro > 100).sum(axis=1).astype(float).where(datos.index >= DESDE_CUENTA)
+    return datos.assign(**{TOTAL_BA: total, POR_ENCIMA: cuenta}).reset_index()
+
+
 def ponderacion_va() -> pd.Series:
     """va_r = VAB_r(2004) / (VAB total 2004 − VAB_L(2004))."""
     denominador = VAB_2004["TOTAL"] - VAB_2004["L"]
@@ -133,12 +162,31 @@ def calcular_indice(sa: pd.DataFrame, desde: pd.Timestamp = INICIO) -> pd.DataFr
     indice = tramo @ pesos.mul(factor, axis=0)
     indice = indice[list(COLUMNAS)]
     indice.index.name = "fecha"
-    return indice.reset_index()
+    return sumar_agregados(indice.reset_index())
 
 
 def _letra(columna: str) -> str | None:
     m = re.match(r"\s*([A-P])\s+-\s", str(columna))
     return m.group(1) if m else None
+
+
+# Modelo de X-13 de cada letra en la corrida anterior: un cambio (automdl puede elegir otro con un EMAE nuevo)
+# revisa la historia de las provincias que más pesan en esa rama, y queda como AVISO en «Estado corrida».
+ARCHIVO_MODELOS = Path(__file__).resolve().parents[1] / "fuentes_BD" / "IIEP" / "ActividadProvincial" / "modelos_x13.json"
+
+
+def avisar_cambios_de_modelo(modelos: dict, archivo: Path | None = None) -> list[str]:
+    """Compara los modelos de esta corrida con los de la anterior, avisa los cambios y guarda los nuevos."""
+    import json
+    archivo = archivo or ARCHIVO_MODELOS
+    anteriores = json.loads(archivo.read_text(encoding="utf-8")) if archivo.is_file() else {}
+    cambios = [f"{letra}: {anteriores[letra]} → {modelo}" for letra, modelo in sorted(modelos.items())
+               if letra in anteriores and anteriores[letra] != modelo]
+    for cambio in cambios:
+        print(f"AVISO actividad provincial: X-13 cambió el modelo de la letra {cambio}", flush=True)
+    archivo.parent.mkdir(parents=True, exist_ok=True)
+    archivo.write_text(json.dumps(dict(sorted(modelos.items())), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return cambios
 
 
 def leer_emae(hoja: pd.DataFrame) -> pd.DataFrame:
@@ -153,6 +201,10 @@ def leer_emae(hoja: pd.DataFrame) -> pd.DataFrame:
     datos = datos.sort_index().dropna(how="all")
     if datos.index.duplicated().any():
         raise ValueError(f"la hoja {HOJA_EMAE} tiene meses repetidos")
+    # Como en la v2: X-13 corre desde 2004-01 y sin huecos; una hoja recortada daría otra desestacionalización.
+    esperado = pd.date_range(INICIO_SA, datos.index.max(), freq="MS")
+    if len(datos) == 0 or datos.index.min() != INICIO_SA or not datos.index.equals(esperado) or datos.isna().any().any():
+        raise ValueError(f"El EMAE por letra de {HOJA_EMAE} tiene huecos o no empieza en {INICIO_SA:%Y-%m}")
     return datos
 
 
@@ -161,10 +213,10 @@ def insumo_x13(original: pd.DataFrame) -> pd.DataFrame:
     return original.apply(lambda columna: columna.map(lambda valor: float(f"{valor:.{CIFRAS_INSUMO_X13}g}")))
 
 
-def desestacionalizar(original: pd.DataFrame) -> pd.DataFrame:
+def desestacionalizar(original: pd.DataFrame, modelos: dict | None = None) -> pd.DataFrame:
     """X-13 por letra sobre el insumo redondeado (hasta 4 a la vez). Falla claro si no hay binario."""
     from tools import x13
-    return x13.desestacionalizar_columnas(insumo_x13(original))
+    return x13.desestacionalizar_columnas(insumo_x13(original), modelos=modelos)
 
 
 def _slug(texto: str) -> str:
@@ -174,8 +226,9 @@ def _slug(texto: str) -> str:
 
 def descripcion(columna: str) -> str:
     if columna == NACIONAL:
-        quien = ("Agregado nacional del mismo cálculo con los pesos de empleo nacionales: equivale al EMAE por "
-                 "letra desestacionalizado reagregado con su valor agregado de 2004, sin administración pública.")
+        quien = ("Agregado nacional del mismo cálculo con los pesos de empleo nacionales: se aproxima al EMAE por "
+                 "letra desestacionalizado reagregado con su valor agregado de 2004, sin administración pública ni "
+                 "impuestos netos de subsidios (sus pesos suman 0,992).")
     else:
         quien = (f"Actividad de {columna}: EMAE por letra desestacionalizado ponderado por el valor agregado de 2004 "
                  f"y por el peso de cada rama en el empleo de {columna} relativo a su peso en el empleo nacional.")
@@ -185,15 +238,26 @@ def descripcion(columna: str) -> str:
             "cada mes, así que toda la serie se revisa.")
 
 
+def descripcion_agregado(columna: str) -> str:
+    if columna == TOTAL_BA:
+        return ("Provincia de Buenos Aires completa, como la arma el Excel de Waldman: promedio simple de Partidos del "
+                "GBA y Resto de Buenos Aires, cada uno en base junio 2022 = 100. No pondera por el tamaño de cada parte.")
+    return ("Cuántas de las 24 jurisdicciones (CABA, la provincia de Buenos Aires completa y las otras 22 provincias) "
+            "tienen la actividad por encima de junio 2022 (su índice base junio 2022 = 100 pasa de 100). Desde julio "
+            "de 2022.")
+
+
 def filas_indice(serie: pd.DataFrame) -> pd.DataFrame:
     filas = []
-    for columna in COLUMNAS:
+    for columna in (*COLUMNAS, *AGREGADOS):
         valores = serie[["fecha", columna]].dropna()
         slug = "nacional" if columna == NACIONAL else _slug(columna)
         filas.append({
             "ID": f"actividad-provincial-{slug}-m", "Código fuente": CODIGO,
             "Nombre serie": f"Actividad Provincial · {columna}", "Variable": f"actividad_provincial_{slug.replace('-', '_')}",
-            "Unidad": UNIDAD, "Valoración": "No aplica", "Descripción": descripcion(columna),
+            "Unidad": {TOTAL_BA: UNIDAD_TOTAL_BA, POR_ENCIMA: UNIDAD_POR_ENCIMA}.get(columna, UNIDAD),
+            "Valoración": "No aplica",
+            "Descripción": descripcion_agregado(columna) if columna in AGREGADOS else descripcion(columna),
             "Frecuencia": "M", "Pestaña BD": HOJA, "Columna BD": columna,
             "Archivo origen": "sh_emae_actividad_base2004.xls", "Hoja origen": "Tabla Letras",
             "Origen": "Instituto Interdisciplinario de Economía Política (IIEP-UBA-CONICET)",
@@ -212,7 +276,9 @@ def procesar() -> dict[str, object]:
     # Vía el lote: en una corrida completa ve el EMAE recién actualizado aunque no esté escrito.
     original = leer_emae(lote.leer_hoja(ARCHIVO_BD, HOJA_EMAE))
     # Todo se calcula antes de escribir: si X-13 no está o falla, la hoja queda como estaba.
-    serie = calcular_indice(desestacionalizar(original))
+    modelos: dict = {}
+    serie = calcular_indice(desestacionalizar(original, modelos=modelos))
+    avisar_cambios_de_modelo(modelos)
     serie.attrs[SOLO_FECHAS_DE_LA_FUENTE] = True
     guardar_datos_preservando_formato(ARCHIVO_BD, {HOJA: serie}, {HOJA: "M"}, {HOJA})
     generar(filas_indice(serie))

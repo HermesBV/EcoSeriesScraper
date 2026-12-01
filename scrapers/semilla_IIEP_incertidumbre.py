@@ -10,9 +10,11 @@ El archivo es ``Variables Incertidumbre.xlsx`` de los autores (hoja «Variables 
 ``semillas/iiep-incertidumbre/``. No se versiona; sí ``semilla_IIEP_incertidumbre.json``, con los
 parámetros congelados de la estimación en la muestra del documento (2004-01 a 2026-04: medias y
 desvíos de cada variable, coeficientes del primer componente, media y desvío de ese componente)
-y las variables de esa muestra. Los datos de EPU y Google Trends de 2026 se reconstruyeron desde
-su fuente (``RECONSTRUIDOS``); el resto de la muestra es la del Excel. La historia publicada sale
-de esa muestra y cada mes nuevo se calcula con esos mismos pesos.
+y las variables de esa muestra. En el Excel, las filas de 2026 de la hoja «Mensual» quedaron corridas
+10 columnas: los doce términos de Google Trends de enero a abril de 2026 se vuelven a su columna
+(``terminos_corridos``) y el EPU de esos meses, cuyos datos crudos faltan, se reconstruye desde su
+fuente (``RECONSTRUIDOS``). La historia publicada sale de esa muestra y cada mes nuevo se calcula
+con esos mismos pesos.
 
 Actualizar: lo normal es la corrida diaria (``scraper_IIEP_incertidumbre.py``, con las variables
 rehechas desde sus fuentes). Como respaldo, el Excel actualizado de los autores se pone en
@@ -52,14 +54,14 @@ PARAMETROS = Path(__file__).with_suffix(".json")
 # Una recta peor que esto entre el Excel nuevo y la muestra congelada no es un cambio de escala (las
 # variables compuestas pierden algo de linealidad con cada año que se agrega a su historia).
 R2_MINIMO = 0.999
-# Datos de la muestra que se reconstruyeron desde su fuente (``iiep_incertidumbre_fuentes``) al congelar: en
-# el Excel de los autores, las filas de 2026 de la hoja «Mensual» quedaron corridas de columna. Cada valor se
-# lleva a la escala del Excel con la recta de la variable ajustada en el resto de la muestra.
+# En el Excel de los autores, las filas de 2026 de la hoja «Mensual» quedaron corridas 10 columnas a la
+# izquierda. Los doce z de Google Trends de esos meses están en AH:AS (posiciones 33 a 44 de la fila) y se
+# vuelven a su columna: su promedio es exactamente el «GT (Z)» de «Variables Procesadas». Los datos crudos del
+# EPU de esos meses no están, así que el EPU se reconstruye desde su fuente (``iiep_incertidumbre_fuentes``),
+# llevado a la escala del Excel con la recta ajustada en el resto de la muestra.
 MESES_2026 = ("2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01")
-RECONSTRUIDOS = {"EPU (Z)": MESES_2026, **{termino: MESES_2026 for termino in (
-    "(Z) GT 'incertidumbre'", "(Z) GT 'que va a pasar'", "(Z) GT 'ansiedad'", "(Z) GT 'estres'", "(Z) GT 'panico'",
-    "(Z) GT 'nervios'", "(Z) GT 'ataque de panico'", "(Z) GT 'conseguir trabajo'", "(Z) GT 'que estudiar'",
-    "(Z) GT 'comprar dolares'", "(Z) GT 'corralito'", "(Z) GT 'devaluacion'")}}
+POSICION_Z_GT_CORRIDOS = 33
+RECONSTRUIDOS = {"EPU (Z)": MESES_2026}
 # Un mes nuevo con una variable estandarizada más extrema que esto es casi seguro un error de carga.
 Z_MAXIMO = 10.0
 
@@ -262,8 +264,10 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
     correlacion = {v: f"{publicado[COLUMNA_INDICE['principal']].corr(publicado[COLUMNA_INDICE[v]]):.3f}".replace(".", ",")
                    for v in ("reducida", "gt")}
     comun = (" Primer componente principal de variables mensuales estandarizadas, con los pesos y la normalización "
-             "estimados en la muestra 2004-01 a 2026-04 y congelados: los meses nuevos se calculan con los mismos "
-             "parámetros. Los datos de EPU y Google Trends de 2026 se reconstruyeron desde su fuente.")
+             "estimados en la muestra 2004-01 a 2026-04 y congelados. Difiere levemente de la estimación del documento "
+             "de trabajo porque los datos de EPU de enero a abril de 2026 se reconstruyeron desde su fuente. En los meses "
+             "nuevos, cada variable se rehace desde su fuente, se lleva a la escala de la muestra y se combina con los "
+             "mismos pesos; desde octubre de 2026 la volatilidad del MERVAL sale del MSCI MERVAL.")
     principal = VERSIONES["principal"]
     definiciones = [
         ("incertidumbre-z-m", COLUMNA_INDICE["principal"], "Índice de incertidumbre multidimensional",
@@ -291,9 +295,8 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
         for v in principal
     ]
     filas = []
-    comun_gt = (" Primer componente principal de los doce términos estandarizados, con los pesos y la normalización "
-                "estimados en la muestra 2004-01 a 2026-04 y congelados para los meses nuevos. Los datos de Google "
-                "Trends de 2026 se reconstruyeron desde su fuente.")
+    comun_gt = (" Los pesos y la normalización se estimaron en la muestra 2004-01 a 2026-04 y quedan fijos para los meses nuevos, en los que cada término "
+                "se vuelve a bajar de Google Trends y se lleva a la escala de la muestra.")
     for id_serie, columna, nombre, unidad, descripcion in definiciones:
         if columna not in datos.columns:
             continue
@@ -313,6 +316,27 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
             "Institución": "IIEP", "Área": "Incertidumbre", "Tema": "Mercados financieros",
         })
     return pd.DataFrame(filas)
+
+
+def terminos_corridos(ruta: Path) -> pd.DataFrame:
+    """Los doce z de Google Trends de ``MESES_2026``, tomados de las filas corridas de «Mensual» y verificados
+    contra el «GT (Z)» de «Variables Procesadas», que es su promedio."""
+    crudo = pd.read_excel(ruta, sheet_name=HOJA_GT, header=None)
+    fechas = pd.to_datetime(crudo.iloc[:, 0], errors="coerce").dt.to_period("M").dt.to_timestamp()
+    terminos = list(VARIABLES_GT)
+    filas = []
+    for mes in pd.to_datetime(list(MESES_2026)):
+        fila = crudo[fechas == mes]
+        if len(fila) != 1:
+            raise ValueError(f"La hoja {HOJA_GT} no tiene una fila para {mes:%Y-%m}")
+        valores = fila.iloc[0, POSICION_Z_GT_CORRIDOS:POSICION_Z_GT_CORRIDOS + len(terminos)].astype(float).tolist()
+        filas.append({"fecha": mes, **dict(zip(terminos, valores))})
+    corridos = pd.DataFrame(filas)
+    procesadas = _leer_hoja(ruta, HOJA_ORIGEN, ["GT (Z)"], obligatorias=True).set_index("fecha")["GT (Z)"]
+    diferencia = (corridos.set_index("fecha")[terminos].mean(axis=1) - procesadas.reindex(corridos["fecha"])).abs().max()
+    if not diferencia < 1e-9:
+        raise ValueError(f"Los términos corridos de {HOJA_GT} no promedian el GT (Z) de {HOJA_ORIGEN} ({diferencia})")
+    return corridos
 
 
 def reconstruir(muestra: pd.DataFrame, fuentes: pd.DataFrame, r2_minimo: float = R2_MINIMO) -> pd.DataFrame:
@@ -350,6 +374,10 @@ def congelar(ruta: Path, fuentes: pd.DataFrame) -> dict:
     if not meses.equals(publicados["reducida"].index):
         raise ValueError("Las hojas PCA 15var y PCA Redux no tienen los mismos meses")
     muestra = variables[variables["fecha"].isin(meses.union(publicados["gt"].index))].reset_index(drop=True)
+    corregida = muestra.set_index("fecha")
+    corridos = terminos_corridos(ruta).set_index("fecha")
+    corregida.loc[corridos.index, corridos.columns] = corridos
+    corregida = corregida.reset_index()
 
     def estimar(datos: pd.DataFrame, meses_version: dict) -> tuple[dict, pd.DataFrame]:
         versiones = {}
@@ -379,12 +407,14 @@ def congelar(ruta: Path, fuentes: pd.DataFrame) -> dict:
         diferencia = (calculado[COLUMNA_INDICE[version]].reindex(serie.index) - serie).abs().max()
         if diferencia > 1e-9:
             raise ValueError(f"La versión {version} no reproduce la hoja {hojas[version]} (diferencia {diferencia})")
-    # 2. Con EPU y Google Trends de 2026 reconstruidos, las tres versiones se estiman en toda la muestra.
+    # 2. Con los términos de GT de 2026 en su columna y el EPU de esos meses reconstruido, las tres versiones se
+    #    estiman en toda la muestra.
     parametros = {
         "documento": DOCUMENTO,
         "muestra": {"desde": f"{meses.min():%Y-%m}", "hasta": f"{meses.max():%Y-%m}", "meses": len(meses)},
         "reconstruidos": {v: [m[:7] for m in meses_v] for v, meses_v in RECONSTRUIDOS.items()},
-        **armar(*estimar(reconstruir(muestra, fuentes), {v: meses for v in VERSIONES})),
+        "vueltos_a_su_columna": {"hoja": HOJA_GT, "meses": [m[:7] for m in MESES_2026], "variables": list(VARIABLES_GT)},
+        **armar(*estimar(reconstruir(corregida, fuentes), {v: meses for v in VERSIONES})),
         "estimacion_del_excel": {
             version: {clave: p[clave] for clave in ("variables", "coeficientes", "varianza_pc1_pct")}
             for version, p in del_documento["versiones"].items()},

@@ -175,6 +175,27 @@ class LecturaTests(unittest.TestCase):
 
 
 class DescargaTests(unittest.TestCase):
+    def test_historico_de_byma_solo_msci_merval_y_dias_validos(self) -> None:
+        dias = ["2026-10-16", "2026-10-19", "2026-10-20", "2026-12-01"]
+        t = [int(pd.Timestamp(d).tz_localize("America/Argentina/Buenos_Aires").timestamp()) for d in dias]
+        texto = json.dumps({"s": "ok", "t": t, "o": [2840000.0, 100000.0, 98214.66, 85000.0],
+                            "h": [2880639.69, 100430.29, 99000.0, 87000.0], "l": [2835603.73, 97624.81, 97000.0, 84000.0],
+                            "c": [2848945.27, 98214.66, 98500.0, 0.0], "v": [0, 0, 0, 0]})
+        tabla = fuentes.parsearHistoriaByma(texto)
+        self.assertEqual(list(tabla.index), [pd.Timestamp("2026-10-19"), pd.Timestamp("2026-10-20")])
+        self.assertEqual(tabla.loc["2026-10-19", "open"], 100000.0)   # la base, no el cierre del S&P Merval
+        self.assertTrue(fuentes.parsearHistoriaByma(json.dumps({"s": "no_data"})).empty)
+        with self.assertRaisesRegex(ValueError, "error"):
+            fuentes.parsearHistoriaByma(json.dumps({"s": "error"}))
+
+    def test_byma_con_cierre_cero_es_un_dato_invalido(self) -> None:
+        texto = json.dumps({"data": [{"symbol": fuentes.SIMBOLO_BYMA, "date": "2026-12-01", "previousClosingPrice": 85000.0,
+                                      "highValue": 87371.83, "minValue": 85261.02, "closingPrice": 0}]})
+        with self.assertRaisesRegex(ValueError, "inválido"):
+            fuentes.parsearByma(texto)
+        datos = pd.DataFrame({"open": [1.0, 1.0], "high": [2.0, 2.0], "low": [0.5, 0.5], "close": [1.5, 0.0]})
+        self.assertEqual(fuentes._ohlcValido(datos).tolist(), [True, False])
+
     def test_una_pagina_de_error_no_pisa_la_copia(self) -> None:
         ruta = Path(tempfile.mkdtemp()) / "x.xls"
         ruta.write_bytes(b"<html>error</html>")
@@ -239,8 +260,10 @@ def _serieTrends(valor: int) -> str:
 class TrendsDescargaTests(unittest.TestCase):
     def setUp(self) -> None:
         self.esperas: list[float] = []
+        self.semilla = fuentes.SEMILLA_TRENDS
         parches = [mock.patch.object(fuentes.time, "sleep", self.esperas.append),
                    mock.patch.object(fuentes, "CARPETA", Path(tempfile.mkdtemp())),
+                   mock.patch.object(fuentes, "SEMILLA_TRENDS", Path(tempfile.mkdtemp())),
                    mock.patch("builtins.print")]
         for parche in parches:
             parche.start()
@@ -341,6 +364,16 @@ class TrendsDescargaTests(unittest.TestCase):
         self.assertEqual(len(sesion.pedidos), fuentes.INTENTOS_TRENDS)  # sólo la página de inicio
         self.assertEqual(tabla.iloc[0, 0], 7.0)
         self.assertIsNone(fuentes._pausaTrends())
+
+    def test_sin_copia_propia_usa_la_semilla_versionada(self) -> None:
+        with mock.patch.object(fuentes, "SEMILLA_TRENDS", self.semilla):
+            tabla = fuentes.googleTrends(refrescar=False)   # CARPETA vacía: la primera corrida en una máquina nueva
+        self.assertEqual(sorted(tabla.columns), sorted(inc.TERMINOS_GT))
+        self.assertGreaterEqual(tabla.index.max(), pd.Timestamp("2026-10-01"))
+
+    def test_el_aviso_de_bloqueo_no_lleva_rutas(self) -> None:
+        import inspect
+        self.assertNotIn("trends_manual", inspect.getsource(fuentes._bajarPendientes))
 
 
 class ArmadoTests(unittest.TestCase):

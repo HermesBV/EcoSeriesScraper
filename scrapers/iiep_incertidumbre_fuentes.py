@@ -56,6 +56,9 @@ from tools import incertidumbre as inc
 RAIZ = Path(__file__).resolve().parents[1]
 CARPETA = RAIZ / "fuentes_BD" / "IIEP" / "Incertidumbre"
 HISTORIA = Path(__file__).with_name("iiep_incertidumbre_historia.json")
+# Copia versionada de los doce términos de Google Trends (bajada el 30/11/2026): la usa una máquina sin copia
+# propia (la primera corrida en un servidor nuevo) para no depender de que Google responda ese día.
+SEMILLA_TRENDS = Path(__file__).with_name("iiep_incertidumbre_trends")
 AGENTE = {"User-Agent": "SeriesMacro-scraper"}
 TIEMPO = (20, 240)
 
@@ -68,7 +71,14 @@ PAGINA_RIESGO = "https://www.ambito.com/contenidos/riesgo-pais-historico.html"
 PAGINA_MERVAL = "https://www.ambito.com/contenidos/merval-historico.html"
 URL_FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 URL_BYMA = "https://open.bymadata.com.ar/vanoms-be-core/rest/api/bymadata/free/index-price"
+# Histórico diario (OHLC) que usa el gráfico de BYMA Data. Bajo MMSCI pega el S&P Merval (hasta el 16/10/2026)
+# y el MSCI MERVAL (desde el 19/10/2026, base 100.000) sin empalmar el nivel: Garman–Klass usa razones del
+# mismo día, así que no hace falta; del histórico se toma sólo el MSCI MERVAL.
+URL_BYMA_HISTORIA = ("https://open.bymadata.com.ar/vanoms-be-core/rest/api/bymadata/free/chart/"
+                     "index-historical-series/history")
 SIMBOLO_BYMA = "MMSCI"
+INICIO_MSCI_MERVAL = pd.Timestamp("2026-10-19")
+DIAS_POR_PEDIDO_BYMA = 90   # un pedido de muchos años da error
 URL_IPC = "https://www.indec.gob.ar/ftp/cuadros/economia/sh_ipc_divisiones.xls"
 URL_ICC = "https://www.utdt.edu/listado_contenidos.php?id_item_menu=16458"
 URL_ICG = "https://www.utdt.edu/listado_contenidos.php?id_item_menu=28756"
@@ -370,9 +380,19 @@ def parsearByma(texto: str, simbolo: str = SIMBOLO_BYMA) -> pd.DataFrame:
         raise ValueError(f"BYMA no trae {simbolo}")
     fecha = pd.Timestamp(fila["date"]).tz_localize(None).normalize() if pd.Timestamp(fila["date"]).tzinfo \
         else pd.Timestamp(fila["date"]).normalize()
-    return pd.DataFrame([{"open": float(fila["previousClosingPrice"]), "high": float(fila["highValue"]),
-                          "low": float(fila["minValue"]), "close": float(fila["closingPrice"])}],
-                        index=pd.DatetimeIndex([fecha], name="fecha"))
+    dia = pd.DataFrame([{"open": float(fila["previousClosingPrice"]), "high": float(fila["highValue"]),
+                         "low": float(fila["minValue"]), "close": float(fila["closingPrice"])}],
+                       index=pd.DatetimeIndex([fecha], name="fecha"))
+    if not _ohlcValido(dia).all():
+        # BYMA a veces da cierre 0 con el mercado abierto: ese día no se guarda.
+        raise ValueError(f"BYMA dio un dato inválido para {fecha:%Y-%m-%d} ({dia.iloc[0].to_dict()})")
+    return dia
+
+
+def _ohlcValido(datos: pd.DataFrame) -> pd.Series:
+    """Filas con apertura, máximo, mínimo y cierre positivos y un rango coherente."""
+    positivos = (datos[["open", "high", "low", "close"]] > 0).all(axis=1)
+    return positivos & (datos["high"] >= datos["low"])
 
 
 def acumularByma(refrescar: bool = True) -> pd.DataFrame:
@@ -392,7 +412,59 @@ def acumularByma(refrescar: bool = True) -> pd.DataFrame:
             temporal.replace(archivo)
         except (requests.RequestException, ValueError, KeyError) as error:
             print(f"AVISO incertidumbre: no se pudo tomar el MSCI MERVAL de BYMA ({error})")
-    return acumulado.astype(float)
+    acumulado = acumulado.astype(float)
+    return acumulado[_ohlcValido(acumulado)]
+
+
+def parsearHistoriaByma(texto: str) -> pd.DataFrame:
+    """El histórico de BYMA (formato de gráfico: listas t, o, h, l, c) → OHLC diario del MSCI MERVAL.
+
+    ``t`` es la medianoche de Buenos Aires. Se descartan los días con datos inválidos (cierre 0, rango al
+    revés) y los anteriores al MSCI MERVAL. La apertura es la que da BYMA (el cierre anterior; el 19/10/2026,
+    la base 100.000)."""
+    datos = json.loads(texto)
+    if datos.get("s") == "no_data":
+        return pd.DataFrame(columns=["open", "high", "low", "close"], index=pd.DatetimeIndex([], name="fecha"))
+    if datos.get("s") != "ok":
+        raise ValueError(f"BYMA respondió «{datos.get('s')}» al histórico")
+    fechas = (pd.to_datetime(datos["t"], unit="s", utc=True).tz_convert("America/Argentina/Buenos_Aires")
+              .normalize().tz_localize(None))
+    tabla = pd.DataFrame({"open": datos["o"], "high": datos["h"], "low": datos["l"], "close": datos["c"]},
+                         index=pd.DatetimeIndex(fechas, name="fecha"), dtype=float)
+    tabla = tabla[tabla.index >= INICIO_MSCI_MERVAL]
+    return tabla[_ohlcValido(tabla)].sort_index()
+
+
+def historiaByma(refrescar: bool = True, hoy: dt.date | None = None) -> pd.DataFrame:
+    """OHLC diario del MSCI MERVAL desde el 19/10/2026: la copia en ``msci_merval_historia.csv`` más lo que
+    falte, pedido al histórico de BYMA en tramos (desde unos días antes del último guardado, para corregir)."""
+    archivo = CARPETA / "msci_merval_historia.csv"
+    copia = (pd.read_csv(archivo, index_col="fecha", parse_dates=["fecha"]).astype(float) if archivo.is_file()
+             else pd.DataFrame(columns=["open", "high", "low", "close"], index=pd.DatetimeIndex([], name="fecha")))
+    if refrescar:
+        hoy = hoy or dt.date.today()
+        desde = max(INICIO_MSCI_MERVAL, (copia.index.max() - pd.Timedelta(days=10)) if len(copia) else INICIO_MSCI_MERVAL)
+        nuevos = []
+        try:
+            while desde.date() <= hoy:
+                hasta = min(desde + pd.Timedelta(days=DIAS_POR_PEDIDO_BYMA), pd.Timestamp(hoy) + pd.Timedelta(days=1))
+                parametros = {"symbol": SIMBOLO_BYMA, "resolution": "D", "from": int(desde.timestamp()),
+                              "to": int(hasta.timestamp())}
+                respuesta = requests.get(URL_BYMA_HISTORIA, params=parametros, headers=AGENTE, timeout=TIEMPO)
+                respuesta.raise_for_status()
+                nuevos.append(parsearHistoriaByma(respuesta.text))
+                desde = hasta
+            tramo = pd.concat(nuevos) if nuevos else copia.iloc[0:0]
+            tramo = tramo[tramo.index < pd.Timestamp(hoy)]   # el día en curso todavía no cerró
+            copia = pd.concat([copia[~copia.index.isin(tramo.index)], tramo]).sort_index()
+            CARPETA.mkdir(parents=True, exist_ok=True)
+            temporal = archivo.with_name("." + archivo.name + ".parcial")
+            copia.to_csv(temporal)
+            temporal.replace(archivo)
+        except (requests.RequestException, ValueError, KeyError) as error:
+            print(f"AVISO incertidumbre: no se pudo actualizar el MSCI MERVAL de BYMA ({type(error).__name__}); "
+                  "se usa la copia anterior")
+    return copia[_ohlcValido(copia)] if len(copia) else copia
 
 
 # ----------------------------------------------------------------------------- Google Trends
@@ -553,8 +625,7 @@ def _bajarPendientes(pendientes: list[str]) -> None:
             (carpeta / "bloqueo.txt").write_text(f"{hasta:%Y-%m-%dT%H:%M}\t{termino}\t{error}\n", encoding="utf-8")
             print(f"AVISO incertidumbre: Google Trends bloqueó en «{termino}» ({error}). Se bajaron {bajados} de "
                   f"{len(pendientes)} términos; los demás quedan con la copia anterior y se vuelven a pedir desde "
-                  f"el {hasta:%d/%m %H:%M}. Para completar a mano, bajar los CSV de trends.google.com a "
-                  f"{CARPETA / 'trends_manual'}")
+                  f"el {hasta:%d/%m %H:%M}.")
             return
         except requests.RequestException as error:
             print(f"AVISO incertidumbre: falló Google Trends en «{termino}» ({error}). Se bajaron {bajados} de "
@@ -580,9 +651,17 @@ def googleTrends(refrescar: bool = True) -> pd.DataFrame:
         else:
             _bajarPendientes(pendientes)
     columnas: dict[str, pd.Series] = {}
+    sin_copia = []
     for termino in inc.TERMINOS_GT:
-        if _rutaTrends(termino).is_file():
-            columnas[termino] = pd.read_csv(_rutaTrends(termino), index_col=0, parse_dates=True).iloc[:, 0]
+        ruta = _rutaTrends(termino)
+        if not ruta.is_file():
+            ruta = SEMILLA_TRENDS / _rutaTrends(termino).name
+            sin_copia.append(termino)
+        if ruta.is_file():
+            columnas[termino] = pd.read_csv(ruta, index_col=0, parse_dates=True).iloc[:, 0]
+    if sin_copia:
+        print(f"AVISO incertidumbre: {len(sin_copia)} términos de Google Trends salen de la copia versionada "
+              "(todavía no hay una descarga propia)")
     manual = CARPETA / "trends_manual"
     if manual.is_dir():
         for archivo in sorted(manual.glob("*.csv")):
@@ -640,7 +719,7 @@ def insumos(refrescar: bool = True) -> dict[str, object]:
         "merval": _intentar("MERVAL", lambda: leerMervalAmbito(_bajar(
             URL_AMBITO.format(ruta="indice/.merv", desde=dt.date(2026, 6, 1), hasta=hoy), "merval.json",
             refrescar, referer=PAGINA_MERVAL))),
-        "msci_merval": _intentar("MSCI MERVAL", lambda: acumularByma(refrescar)),
+        "msci_merval": _intentar("MSCI MERVAL", lambda: historiaByma(refrescar)),
         "vix": _intentar("VIX", lambda: leerVix(_bajar(URL_FRED, "vixcls.csv", refrescar, params={"id": "VIXCLS"}))),
         "ipc": _intentar("IPC", lambda: leerIndiceIpc(_bajar(URL_IPC, "sh_ipc_divisiones.xls", refrescar))),
         "icc": _intentar("ICC", lambda: leerIcc(_bajarEnlazado(

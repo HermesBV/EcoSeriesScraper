@@ -217,6 +217,8 @@ def correr(serie: pd.Series, ejecutable: Path | None = None, spec: str = SPEC_PO
                                f"{proceso.stdout}\n{errores[:4000]}")
         series = {archivo.suffix[1:]: leer_serie_x13(archivo)
                   for archivo in Path(carpeta).glob("iofile.*") if archivo.suffix[1:] in _SUFIJOS}
+        modelo = Path(carpeta) / "iofile.mdl"
+        series["mdl"] = modelo.read_text(errors="replace") if modelo.is_file() else ""
         if conservar is not None:
             destino = Path(conservar)
             destino.mkdir(parents=True, exist_ok=True)
@@ -225,9 +227,29 @@ def correr(serie: pd.Series, ejecutable: Path | None = None, spec: str = SPEC_PO
     return series
 
 
-def desestacionalizar(serie: pd.Series, ejecutable: Path | None = None, conservar: Path | None = None) -> pd.Series:
-    """Equivalente a ``final(seas(ts(x, frequency = 12)))``: la s11 de SEATS (saa si hubiera force)."""
+
+def resumir_modelo(texto: str) -> str:
+    """El modelo ARIMA y las variables de regresión (outliers incluidos) del ``.mdl`` de X-13, en una línea."""
+    lineas = [linea.strip() for linea in texto.splitlines()]
+    arima = next((lineas[i + 1] for i, linea in enumerate(lineas[:-1]) if linea.startswith("arima{model")), "")
+    variables, dentro = [], False
+    for linea in lineas:
+        if linea.startswith("variables=("):
+            dentro = True
+            continue
+        if dentro:
+            if linea.startswith(")"):
+                break
+            variables += linea.split()
+    return arima + (" + " + ", ".join(variables) if variables else "")
+
+def desestacionalizar(serie: pd.Series, ejecutable: Path | None = None, conservar: Path | None = None,
+                      modelos: dict | None = None) -> pd.Series:
+    """Equivalente a ``final(seas(ts(x, frequency = 12)))``: la s11 de SEATS (saa si hubiera force).
+    Con ``modelos``, anota ahí el modelo elegido (``resumir_modelo``) con el nombre de la serie."""
     series = correr(serie, ejecutable, conservar=conservar)
+    if modelos is not None:
+        modelos[serie.name] = resumir_modelo(series.pop("mdl", ""))
     final = series.get("saa", series.get("s11"))
     if final is None:
         raise RuntimeError(f"X-13 no produjo la serie desestacionalizada de {serie.name!r}")
@@ -238,10 +260,11 @@ def desestacionalizar(serie: pd.Series, ejecutable: Path | None = None, conserva
 
 
 def desestacionalizar_columnas(datos: pd.DataFrame, procesos: int = PROCESOS_MAXIMOS,
-                               ejecutable: Path | None = None) -> pd.DataFrame:
+                               ejecutable: Path | None = None, modelos: dict | None = None) -> pd.DataFrame:
     """Desestacionaliza cada columna de ``datos`` (índice mensual), hasta ``procesos`` X-13 a la vez."""
     ejecutable = ejecutable or binario()
     procesos = max(1, min(procesos, PROCESOS_MAXIMOS, len(datos.columns)))
     with ThreadPoolExecutor(max_workers=procesos) as pool:
-        resultados = list(pool.map(lambda columna: desestacionalizar(datos[columna], ejecutable), datos.columns))
+        resultados = list(pool.map(lambda columna: desestacionalizar(datos[columna], ejecutable, modelos=modelos),
+                                   datos.columns))
     return pd.concat(resultados, axis=1)

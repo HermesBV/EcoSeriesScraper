@@ -155,7 +155,7 @@ class IncertidumbreTests(unittest.TestCase):
         principal = self.parametros["versiones"]["principal"]
         self.assertEqual(round(principal["varianza_pc1_pct"], 3), 41.257)
         self.assertEqual(round(self.parametros["versiones"]["reducida"]["varianza_pc1_pct"], 3), 51.971)
-        self.assertEqual(round(self.parametros["versiones"]["gt"]["varianza_pc1_pct"], 3), 60.035)
+        self.assertEqual(round(self.parametros["versiones"]["gt"]["varianza_pc1_pct"], 3), 60.081)
         self.assertEqual(self.parametros["muestra"], {"desde": "2004-01", "hasta": "2026-04", "meses": 268})
         # El Excel sin reconstruir da la estimación del documento (38,8 %, 52,0 % y 60,4 %).
         excel = self.parametros["estimacion_del_excel"]
@@ -165,15 +165,16 @@ class IncertidumbreTests(unittest.TestCase):
         for variable, valor in COEFICIENTES_DOCUMENTO.items():
             self.assertEqual(round(coeficientes[variable], 3), valor, variable)
 
-    def test_epu_y_google_trends_de_2026_reconstruidos(self) -> None:
-        reconstruidos = self.parametros["reconstruidos"]
-        self.assertEqual(set(reconstruidos), {"EPU (Z)", *incertidumbre.VARIABLES_GT})
+    def test_epu_reconstruido_y_google_trends_de_2026_en_su_columna(self) -> None:
+        self.assertEqual(set(self.parametros["reconstruidos"]), {"EPU (Z)"})
         muestra = self.referencia.set_index("fecha")
         meses = pd.to_datetime(incertidumbre.MESES_2026)
         epu = muestra.loc[meses, "EPU (Z)"]
         historia = muestra.loc[:"2025-12-01", "EPU (Z)"]
         self.assertTrue((epu - historia.mean()).abs().max() < 5 * historia.std())   # ya no 6,6-7,0 (corrido)
-        self.assertFalse(muestra.loc[meses, list(incertidumbre.VARIABLES_GT)].isna().any().any())
+        # Los términos son los del Excel: su promedio es el GT (Z) que usan la principal y la reducida.
+        terminos = muestra.loc[meses, list(incertidumbre.VARIABLES_GT)]
+        np.testing.assert_allclose(terminos.mean(axis=1), muestra.loc[meses, "GT (Z)"], atol=1e-12)
 
     def test_reproduce_el_indice_publicado(self) -> None:
         calculado = incertidumbre.calcular(self.referencia, self.parametros).set_index("fecha")
