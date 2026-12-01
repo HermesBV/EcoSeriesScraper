@@ -70,6 +70,16 @@ class CatalogoVersionadoTests(unittest.TestCase):
         for clave in ("_interno", "notas", "inferidos"):
             self.assertNotIn(clave, self.datos)
 
+    def test_la_documentacion_publica_no_tiene_marcas(self) -> None:
+        raiz = ic.EVENTOS.parents[2]
+        for nombre in ("AGENTS.md", "README.md"):
+            texto = (raiz / nombre).read_text(encoding="utf-8")
+            seccion = texto[texto.index("## Inflaciones Crónicas"):]
+            seccion = seccion[:seccion.index("\n## ", 4)]
+            for marca in ("inferid", "se dedujo", "parece", "_interno", "†", "provisori", "Waldman (2024)", "AAEP", "332",
+                          "4771", "planilla de los autores"):
+                self.assertNotIn(marca, seccion, f"{nombre}: {marca}")
+
     def test_el_json_versionado_no_tiene_notas_de_trabajo(self) -> None:
         # EcoSeriesScraper es público: el JSON también es lo público.
         texto = ic.EVENTOS.read_text(encoding="utf-8")
@@ -345,7 +355,7 @@ class InflacionBancoMundialTests(unittest.TestCase):
         filas = bm.filas_indice(datos, "April 2025").set_index("Columna BD")
         self.assertEqual(len(filas), 13)
         self.assertIn("INDEC intervenido", filas.loc["Argentina", "Descripción"])
-        self.assertIn("Nicaragua 1981–1994: CEPAL (IPC de Managua, promedio anual), como en Waldman (2026)",
+        self.assertIn("Nicaragua 1986–1994: CEPAL (IPC de Managua, promedio anual). 1981–1985 sin dato",
                       filas.loc["Nicaragua", "Descripción"])
         self.assertIn("CEPALSTAT", filas.loc["Nicaragua", "Fuente de valores"])
         self.assertIn("2014–2015", filas.loc["Argentina", "Descripción"])
@@ -462,18 +472,39 @@ class AvisosTests(unittest.TestCase):
 
 class FuentesDeNicaraguaYCerosTests(unittest.TestCase):
     def test_cepal_para_nicaragua_y_wdi_para_los_ceros_de_hko(self) -> None:
-        hko = {("NIC", 1987): 13109.5, ("NIC", 1980): 35.1, ("ECU", 1971): 0.0, ("BOL", 1972): 0.0,
-               ("ARG", 1971): 34.7}
+        hko = {("NIC", 1987): 13109.5, ("NIC", 1980): 35.1, ("NIC", 1983): 33.6, ("NIC", 1988): 4775.2,
+               ("ECU", 1971): 0.0, ("BOL", 1972): 0.0, ("ARG", 1971): 34.7, ("BOL", 1983): 1.0, ("BOL", 1988): 1.0}
         wdi = {("ECU", 1971): 9.5, ("ARG", 1971): 99.0}
-        cepal = {("NIC", 1987): 911.5, ("NIC", 1980): 24.8}
+        cepal = {("NIC", 1987): 911.5, ("NIC", 1980): 24.8, ("NIC", 1983): 25.0}
         datos = bm.combinar(hko, {i: range(1970, 1990) for i in bm.PAISES}, wdi, cepal).set_index("fecha")
         self.assertEqual(datos.loc["1987-01-01", "Nicaragua"], 911.5)
         self.assertEqual(datos.loc["1987-01-01", "Fuente: Nicaragua"], bm.FUENTES["CEPAL"])
-        self.assertEqual(datos.loc["1980-01-01", "Nicaragua"], 35.1)   # fuera de 1981–1994, HKO
+        self.assertEqual(datos.loc["1980-01-01", "Nicaragua"], 35.1)   # antes de 1981, HKO
+        self.assertTrue(pd.isna(datos.loc["1983-01-01", "Nicaragua"]))   # 1981–1985: sin dato (ni CEPAL ni HKO)
+        self.assertTrue(pd.isna(datos.loc["1983-01-01", "Fuente: Nicaragua"]))
+        self.assertTrue(pd.isna(datos.loc["1988-01-01", "Nicaragua"]))   # sin la CEPAL no vuelve a HKO
         self.assertEqual(datos.loc["1971-01-01", "Ecuador"], 9.5)
         self.assertIn("trae 0,0", datos.loc["1971-01-01", "Fuente: Ecuador"])
         self.assertEqual(datos.loc["1972-01-01", "Bolivia"], 0.0)   # sin WDI, el 0,0 queda
         self.assertEqual(datos.loc["1971-01-01", "Argentina"], 34.7)
+
+    def test_si_la_cepal_falla_sin_copia_los_otros_paises_siguen(self) -> None:
+        with tempfile.TemporaryDirectory() as carpeta, mock.patch.object(bm, "CARPETA", Path(carpeta)):
+            sesion = mock.Mock()
+            sesion.get.side_effect = requests.ConnectionError("sin red")
+            with mock.patch("builtins.print") as impresion:
+                self.assertEqual(bm.bajar_cepal(sesion), {})
+            self.assertIn("AVISO BM inflación: sin datos de la CEPAL", impresion.call_args.args[0])
+        datos = bm.combinar({("NIC", 1987): 13109.5, ("BOL", 1987): 14.6}, {i: range(1970, 1990) for i in bm.PAISES},
+                            {}, {}).set_index("fecha")
+        self.assertTrue(pd.isna(datos.loc["1987-01-01", "Nicaragua"]))
+        self.assertEqual(datos.loc["1987-01-01", "Bolivia"], 14.6)
+
+    def test_la_fuente_del_indice_de_nicaragua_nombra_a_la_cepal(self) -> None:
+        datos = bm.combinar({(i, 1970): 1.0 for i in bm.PAISES}, {i: range(1970, 1971) for i in bm.PAISES}, {})
+        filas = bm.filas_indice(datos).set_index("Columna BD")
+        self.assertIn("CEPAL, CEPALSTAT (indicador 365)", filas.loc["Nicaragua", "Fuente"])
+        self.assertNotIn("CEPAL", filas.loc["Bolivia", "Fuente"])
 
     def test_lee_cepalstat(self) -> None:
         with tempfile.TemporaryDirectory() as carpeta:

@@ -8,8 +8,10 @@ anual del índice de precios al consumidor, una serie por país.
 * El WDI (``FP.CPI.TOTL.ZG``, origen FMI IFS) **sólo** completa los años fuera del rango de HKO de cada país:
   1960–1969 y, si HKO no lo trae todavía, el año más reciente.
 
-* Nicaragua 1981–1994: la CEPAL (CEPALSTAT, indicador 365, IPC mensual de Managua; promedio anual), como en
-  Waldman (2026, Tabla A.3): la serie del FMI que trae HKO para esos años está corrida un año.
+* Nicaragua 1986–1994: la CEPAL (CEPALSTAT, indicador 365, IPC mensual de Managua; promedio anual): la serie del
+  FMI que trae HKO está desfasada un año. 1981–1985 queda sin dato: el índice de la CEPAL de esos años tiene una o
+  dos cifras significativas y HKO está desfasada. Si la CEPAL no responde y no hay copia, Nicaragua 1981–1994
+  queda vacía (con un AVISO) y los otros países se publican igual.
 * Un 0,0 exacto de HKO con dato del WDI ese año (Ecuador 1971–1973 y 1978, Bolivia 1971) es un faltante: se toma
   el WDI.
 
@@ -36,6 +38,11 @@ from typing import Callable
 
 import pandas as pd
 import requests
+
+try:   # urllib3 2.x: read1 devuelve apenas llega algo (ver leer_con_plazo)
+    from urllib3.response import BaseHTTPResponse as RespuestaUrllib3
+except ImportError:   # urllib3 1.x: se lee con iter_content
+    RespuestaUrllib3 = None
 
 from scrapers.scraper_IED import SOLO_FECHAS_DE_LA_FUENTE, guardar_datos_preservando_formato
 from tools.generar_codificacion import generar
@@ -73,7 +80,9 @@ PLAZO_JSON: float = 60.0
 BLOQUE: int = 64 * 1024
 URL_CEPAL: str = "https://api-cepalstat.cepal.org/cepalstat/api/v1/indicator/365/{}?lang=es&format=json&in=1"
 ARCHIVOS_CEPAL: dict[str, str] = {"dimensions": "cepal_365_dimensions.json", "data": "cepal_365_data.json"}
-NICARAGUA_CEPAL: range = range(1981, 1995)
+NICARAGUA_CEPAL: range = range(1986, 1995)
+# Años de Nicaragua que no se publican: el índice de la CEPAL no tiene precisión y HKO está desfasada.
+NICARAGUA_SIN_DATO: range = range(1981, 1986)
 MESES_CEPAL: dict[str, int] = {m: i for i, m in enumerate(
     ("Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre",
      "Diciembre"), 1)}
@@ -82,8 +91,8 @@ CIFRAS: int = 7   # cifras significativas: HKO viene en float32 y sin esto publi
 NOTAS: dict[str, str] = {
     "ARG": ("Argentina 2007–2013: IPC oficial del INDEC intervenido, que subestima la inflación. 2014–2015: Ha, Kose "
             "y Ohnsorge usan otra fuente."),
-    "NIC": ("Nicaragua 1981–1994: CEPAL (IPC de Managua, promedio anual), como en Waldman (2026); la serie del FMI que "
-            "usa Ha, Kose y Ohnsorge ubica el pico en 1987."),
+    "NIC": ("Nicaragua 1986–1994: CEPAL (IPC de Managua, promedio anual). 1981–1985 sin dato: el índice de la CEPAL de "
+            "esos años no tiene precisión suficiente y la serie del FMI que usa Ha, Kose y Ohnsorge está desfasada un año."),
 }
 
 
@@ -107,10 +116,9 @@ class PlazoVencido(requests.RequestException):
 
 def leer_con_plazo(respuesta: requests.Response, plazo: float, inicio: float | None = None) -> bytes:
     """El cuerpo de una respuesta pedida con ``stream=True``, por bloques, cortando si pasa ``plazo`` segundos."""
-    from urllib3.response import BaseHTTPResponse
     inicio = time.monotonic() if inicio is None else inicio
     crudo = getattr(respuesta, "raw", None)
-    if isinstance(crudo, BaseHTTPResponse):
+    if RespuestaUrllib3 is not None and isinstance(crudo, RespuestaUrllib3):
         # read1 devuelve apenas llega algo: un servidor que gotea de a un byte no deja de controlarse por reloj
         # (iter_content espera a llenar el bloque y el plazo no se revisaría nunca).
         def bloques():
@@ -270,8 +278,8 @@ def combinar(hko: dict[tuple[str, int], float], rangos: dict[str, range],
              wdi: dict[tuple[str, int], float], cepal: dict[tuple[str, int], float] | None = None) -> pd.DataFrame:
     """Un año por fila; por país, su valor y su fuente. Sin rellenar.
 
-    HKO dentro del rango de ese país y WDI fuera; la CEPAL para Nicaragua 1981–1994; y el WDI donde HKO
-    trae un 0,0 exacto y el WDI tiene dato (un faltante de HKO).
+    HKO dentro del rango de ese país y WDI fuera; la CEPAL para Nicaragua 1986–1994 (vacío si no está) y nada
+    para Nicaragua 1981–1985; y el WDI donde HKO trae un 0,0 exacto y el WDI tiene dato (un faltante de HKO).
     """
     cepal = cepal or {}
     ultimo = max([anio for _, anio in wdi] + [rango.stop - 1 for rango in rangos.values()])
@@ -279,8 +287,10 @@ def combinar(hko: dict[tuple[str, int], float], rangos: dict[str, range],
     for anio in range(INICIO, ultimo + 1):
         fila: dict[str, object] = {"fecha": pd.Timestamp(anio, 1, 1)}
         for iso3, nombre in PAISES.items():
-            if iso3 == "NIC" and anio in NICARAGUA_CEPAL and (iso3, anio) in cepal:
-                fuente, valor = "CEPAL", cepal[(iso3, anio)]
+            if iso3 == "NIC" and anio in NICARAGUA_SIN_DATO:
+                fuente, valor = "CEPAL", None
+            elif iso3 == "NIC" and anio in NICARAGUA_CEPAL:
+                fuente, valor = "CEPAL", cepal.get((iso3, anio))
             elif anio in rangos.get(iso3, range(0)):
                 fuente, valor = "HKO", hko.get((iso3, anio))
                 if valor == 0.0 and (iso3, anio) in wdi:
@@ -332,7 +342,8 @@ def filas_indice(datos: pd.DataFrame, version_hko: str = "") -> pd.DataFrame:
             "Frecuencia": "A", "Pestaña BD": HOJA, "Columna BD": nombre, "Archivo origen": ARCHIVO_HKO,
             "Hoja origen": HOJA_HKO, "Origen": "Banco Mundial",
             "Fuente": ("Ha, J., Kose, M. A. y Ohnsorge, F. (2023). «One-Stop Source: A Global Database of Inflation». "
-                       "Policy Research Working Paper 9737, Banco Mundial; World Development Indicators."),
+                       "Policy Research Working Paper 9737, Banco Mundial; World Development Indicators."
+                       + (" CEPAL, CEPALSTAT (indicador 365)." if iso3 == "NIC" else "")),
             "Catálogo ID": "banco-mundial", "Dataset ID": "inflacion-anual-ipc",
             "Título dataset": "Inflación anual del IPC (programas de estabilización)", "Tema dataset": "Precios",
             "Responsable dataset": "Banco Mundial",
@@ -344,14 +355,23 @@ def filas_indice(datos: pd.DataFrame, version_hko: str = "") -> pd.DataFrame:
     return pd.DataFrame(filas)
 
 
+def bajar_cepal(sesion: requests.Session | None = None) -> dict[tuple[str, int], float]:
+    """Nicaragua de la CEPAL; si no responde y no hay copia, vacío con un AVISO (no frena a los otros países)."""
+    try:
+        rutas = {parte: bajar(URL_CEPAL.format(parte), CARPETA / archivo, UNA_SEMANA, sesion, PLAZO_JSON,
+                              validar_cepal)[0] for parte, archivo in ARCHIVOS_CEPAL.items()}
+        return leer_cepal(rutas["dimensions"], rutas["data"])
+    except (requests.RequestException, ValueError, KeyError, StopIteration, OSError) as error:
+        print(f"AVISO BM inflación: sin datos de la CEPAL ({error}); Nicaragua 1981–1994 queda sin dato", flush=True)
+        return {}
+
+
 def procesar() -> dict[str, object]:
     sesion = requests.Session()
     ruta_hko, estado_hko = bajar(URL_HKO, CARPETA / ARCHIVO_HKO, UNA_SEMANA, sesion, PLAZO_HKO, validar_xlsx)
     ruta_wdi, estado_wdi = bajar(url_wdi(), CARPETA / ARCHIVO_WDI, 0.0, sesion, PLAZO_JSON, validar_wdi)
-    rutas_cepal = {parte: bajar(URL_CEPAL.format(parte), CARPETA / archivo, UNA_SEMANA, sesion, PLAZO_JSON, validar_cepal)[0]
-                   for parte, archivo in ARCHIVOS_CEPAL.items()}
     hko, rangos, version = leer_hko(ruta_hko)
-    cepal = leer_cepal(rutas_cepal["dimensions"], rutas_cepal["data"])
+    cepal = bajar_cepal(sesion)
     datos = combinar(hko, rangos, leer_wdi(ruta_wdi), cepal)
     datos.attrs[SOLO_FECHAS_DE_LA_FUENTE] = True
     guardar_datos_preservando_formato(ARCHIVO_BD, {HOJA: datos}, {HOJA: "A"}, {HOJA})

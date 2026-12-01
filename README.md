@@ -120,7 +120,7 @@ El inventario publica `ITCRB Estados Unidos (mensual)` como serie adicional, con
 
 `semilla_IIEP_programas_estabilizacion.py` carga los 46 programas de estabilización de 13 países de América Latina (1970–2020) de Palazzo, Rapetti y Waldman (2025), «Stabilization programs in chronic-inflation countries: evidence from Latin America» (*Oxford Development Studies*), con su resultado y su ancla, en la hoja `IIEP Programas estabilizacion` (sin series en el índice). El catálogo validado se versiona en `scrapers/eventos/programas_estabilizacion.json`.
 
-`scraper_BM_inflacion_anual.py` baja la inflación anual del IPC de esos 13 países, que la página de los programas usa de fondo: Ha, Kose y Ohnsorge (Banco Mundial) desde 1970 y el WDI sólo para los años que esa base no cubre, con la fuente de cada año.
+`scraper_BM_inflacion_anual.py` baja la inflación anual del IPC de esos 13 países, que la página de los programas usa de fondo: Ha, Kose y Ohnsorge (Banco Mundial) desde 1970, completada con el WDI fuera de su rango y donde trae un 0,0, y, para Nicaragua 1986–1994, con la CEPAL (1981–1985 sin dato). Guarda la fuente de cada año. Cada descarga tiene un plazo total por reloj y se valida antes de reemplazar la copia; si falla, usa la copia con un AVISO.
 
 ## Otras fuentes
 
