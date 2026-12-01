@@ -2,33 +2,162 @@
   "_como_se_edita": "Cuando el BCRA cambia la compra de dólares para atesoramiento de personas humanas, o ARCA un impuesto o percepción sobre esa compra: agregar el evento con su fecha de vigencia y mover revisado_hasta. Si nada cambió, mover sólo revisado_hasta. La serie se calcula por código y llega hasta el último mes que termina antes o en revisado_hasta: si nadie lo mueve, la serie se detiene y el calendario la marca atrasada. Criterio de los puntajes: anexo «Household Dollar-Purchase Restriction Index» del documento de trabajo. Sólo cuentan las normas que cambian la compra ordinaria para atesoramiento; las reiteraciones y las restricciones a otras operaciones (A 8332, A 8336, A 8417: declaraciones juradas y restricciones cruzadas con títulos) no cambian el puntaje.",
   "revisado_hasta": "2026-11-30",
   "revision": "Comunicaciones «A» 8460 a 8516 (hasta el 30/11/2026) y resoluciones de ARCA: ninguna cambia la compra para atesoramiento ni sus impuestos desde la A 8226 y la RG 5672 (14/04/2025).",
+  "provisorio": {
+    "desde": "2026-09-01",
+    "motivo": "La historia hasta 2026-08 es la del documento. Septiembre a noviembre de 2026 los extendió el equipo de Series Macro sin cambios de regla: quedan provisorios hasta que los confirme el repositorio de los autores, que define con qué criterio cada Comunicación cambia el puntaje."
+  },
   "acceso": [
-    {"vigencia": "2006-01-01", "norma": "A 3722, modificada en 2004", "A": 5, "regla": "Ya regía el umbral mensual agregado de USD 2 millones."},
-    {"vigencia": "2008-11-14", "norma": "A 4871", "A": 5, "regla": "Se armoniza el umbral de USD 2 millones entre conceptos; no cambia el puntaje."},
-    {"vigencia": "2010-06-08", "norma": "A 5085", "A": 5, "regla": "Compra permitida con un umbral alto y documentación."},
-    {"vigencia": "2011-10-31", "norma": "A 5239", "A": 50, "regla": "Validación fiscal previa; la A 5245 después reformuló el requisito."},
-    {"vigencia": "2012-07-06", "norma": "A 5318", "A": 100, "regla": "Se suspende la compra ordinaria para atesoramiento."},
-    {"vigencia": "2014-01-27", "norma": "A 5526", "A": 90, "regla": "Reapertura condicionada a los ingresos y a la validación fiscal."},
-    {"vigencia": "2015-12-17", "norma": "A 5850", "A": 5, "regla": "Sin conformidad previa del BCRA hasta USD 2 millones."},
-    {"vigencia": "2016-08-09", "norma": "A 6037", "A": 0, "regla": "Se eliminan las restricciones cambiarias generales que quedaban."},
-    {"vigencia": "2019-09-01", "norma": "A 6770", "A": 25, "regla": "Conformidad previa por encima de USD 10.000 por mes."},
-    {"vigencia": "2019-10-28", "norma": "A 6815", "A": 90, "regla": "Conformidad previa por encima de USD 200 por mes."},
-    {"vigencia": "2020-09-16", "norma": "A 7106", "A": 92, "regla": "Los consumos con tarjeta se descuentan del cupo y se suman exclusiones."},
-    {"vigencia": "2022-09-15", "norma": "A 7606", "A": 95, "regla": "Se excluye a quienes reciben subsidios a los servicios públicos."},
-    {"vigencia": "2023-09-12", "norma": "A 7840", "A": 96, "regla": "Se excluye a ciertos beneficiarios de créditos previsionales mientras tengan deuda."},
-    {"vigencia": "2025-04-14", "norma": "A 8226", "A": 5, "regla": "Se eliminan el cupo general y la conformidad previa; quedan requisitos operativos."}
+    {
+      "vigencia": "2006-01-01",
+      "norma": "A 3722, modificada en 2004",
+      "A": 5,
+      "regla": "Ya regía el umbral mensual agregado de USD 2 millones."
+    },
+    {
+      "vigencia": "2008-11-14",
+      "norma": "A 4871",
+      "A": 5,
+      "regla": "Se armoniza el umbral de USD 2 millones entre conceptos; no cambia el puntaje."
+    },
+    {
+      "vigencia": "2010-06-08",
+      "norma": "A 5085",
+      "A": 5,
+      "regla": "Compra permitida con un umbral alto y documentación."
+    },
+    {
+      "vigencia": "2011-10-31",
+      "norma": "A 5239",
+      "A": 50,
+      "regla": "Validación fiscal previa; la A 5245 después reformuló el requisito."
+    },
+    {
+      "vigencia": "2012-07-06",
+      "norma": "A 5318",
+      "A": 100,
+      "regla": "Se suspende la compra ordinaria para atesoramiento."
+    },
+    {
+      "vigencia": "2014-01-27",
+      "norma": "A 5526",
+      "A": 90,
+      "regla": "Reapertura condicionada a los ingresos y a la validación fiscal."
+    },
+    {
+      "vigencia": "2015-12-17",
+      "norma": "A 5850",
+      "A": 5,
+      "regla": "Sin conformidad previa del BCRA hasta USD 2 millones."
+    },
+    {
+      "vigencia": "2016-08-09",
+      "norma": "A 6037",
+      "A": 0,
+      "regla": "Se eliminan las restricciones cambiarias generales que quedaban."
+    },
+    {
+      "vigencia": "2019-09-01",
+      "norma": "A 6770",
+      "A": 25,
+      "regla": "Conformidad previa por encima de USD 10.000 por mes."
+    },
+    {
+      "vigencia": "2019-10-28",
+      "norma": "A 6815",
+      "A": 90,
+      "regla": "Conformidad previa por encima de USD 200 por mes."
+    },
+    {
+      "vigencia": "2020-09-16",
+      "norma": "A 7106",
+      "A": 92,
+      "regla": "Los consumos con tarjeta se descuentan del cupo y se suman exclusiones."
+    },
+    {
+      "vigencia": "2022-09-15",
+      "norma": "A 7606",
+      "A": 95,
+      "regla": "Se excluye a quienes reciben subsidios a los servicios públicos."
+    },
+    {
+      "vigencia": "2023-09-12",
+      "norma": "A 7840",
+      "A": 96,
+      "regla": "Se excluye a ciertos beneficiarios de créditos previsionales mientras tengan deuda."
+    },
+    {
+      "vigencia": "2025-04-14",
+      "norma": "A 8226",
+      "A": 5,
+      "regla": "Se eliminan el cupo general y la conformidad previa; quedan requisitos operativos."
+    }
   ],
   "impuestos": [
-    {"vigencia": "2006-01-01", "PAIS": 0, "percepcion": 0, "cambio": "Sin recargo sobre la compra."},
-    {"vigencia": "2014-01-27", "PAIS": 0, "percepcion": 20, "cambio": "Percepción sobre la compra para atesoramiento (RG AFIP 3583)."},
-    {"vigencia": "2015-12-17", "PAIS": 0, "percepcion": 0, "cambio": "Se elimina la percepción."},
-    {"vigencia": "2019-12-28", "PAIS": 30, "percepcion": 0, "cambio": "Se crea el impuesto PAIS."},
-    {"vigencia": "2020-09-16", "PAIS": 30, "percepcion": 35, "cambio": "Percepción adicional."},
-    {"vigencia": "2023-07-25", "PAIS": 30, "percepcion": 45, "cambio": "Sube la percepción."},
-    {"vigencia": "2023-10-10", "PAIS": 30, "percepcion": 70, "cambio": "Percepción adicional."},
-    {"vigencia": "2023-11-23", "PAIS": 30, "percepcion": 125, "cambio": "Suben las percepciones."},
-    {"vigencia": "2023-12-13", "PAIS": 30, "percepcion": 30, "cambio": "Bajan las percepciones."},
-    {"vigencia": "2024-12-23", "PAIS": 0, "percepcion": 30, "cambio": "Termina el impuesto PAIS."},
-    {"vigencia": "2025-04-14", "PAIS": 0, "percepcion": 0, "cambio": "La percepción deja de aplicarse a estas compras (RG ARCA 5672)."}
+    {
+      "vigencia": "2006-01-01",
+      "PAIS": 0,
+      "percepcion": 0,
+      "cambio": "Sin recargo sobre la compra."
+    },
+    {
+      "vigencia": "2014-01-27",
+      "PAIS": 0,
+      "percepcion": 20,
+      "cambio": "Percepción sobre la compra para atesoramiento (RG AFIP 3583)."
+    },
+    {
+      "vigencia": "2015-12-17",
+      "PAIS": 0,
+      "percepcion": 0,
+      "cambio": "Se elimina la percepción."
+    },
+    {
+      "vigencia": "2019-12-28",
+      "PAIS": 30,
+      "percepcion": 0,
+      "cambio": "Se crea el impuesto PAIS."
+    },
+    {
+      "vigencia": "2020-09-16",
+      "PAIS": 30,
+      "percepcion": 35,
+      "cambio": "Percepción adicional."
+    },
+    {
+      "vigencia": "2023-07-25",
+      "PAIS": 30,
+      "percepcion": 45,
+      "cambio": "Sube la percepción."
+    },
+    {
+      "vigencia": "2023-10-10",
+      "PAIS": 30,
+      "percepcion": 70,
+      "cambio": "Percepción adicional."
+    },
+    {
+      "vigencia": "2023-11-23",
+      "PAIS": 30,
+      "percepcion": 125,
+      "cambio": "Suben las percepciones."
+    },
+    {
+      "vigencia": "2023-12-13",
+      "PAIS": 30,
+      "percepcion": 30,
+      "cambio": "Bajan las percepciones."
+    },
+    {
+      "vigencia": "2024-12-23",
+      "PAIS": 0,
+      "percepcion": 30,
+      "cambio": "Termina el impuesto PAIS."
+    },
+    {
+      "vigencia": "2025-04-14",
+      "PAIS": 0,
+      "percepcion": 0,
+      "cambio": "La percepción deja de aplicarse a estas compras (RG ARCA 5672)."
+    }
   ]
 }

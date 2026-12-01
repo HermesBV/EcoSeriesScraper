@@ -22,9 +22,11 @@ común, que es exacta si sólo cambió la normalización; si no ajusta, la carga
 entran los meses con las quince variables.
 
 Versiones publicadas: la principal (15 variables), la reducida (10 variables: sin VIX, EMBI,
-volatilidad del EMBI, EPU ni MERVAL; correlación 0,988 con la principal) y la contribución de cada
-variable a la principal (coeficiente × variable estandarizada ÷ desvío del componente; suman el
-índice).
+volatilidad del EMBI, EPU ni MERVAL; correlación 0,988 con la principal), la de Google Trends
+(primer componente de los doce términos de búsqueda, hoja «PCA GT» del Excel; no está en el
+documento, la publica el autor) y la contribución de cada variable a la principal (coeficiente ×
+variable estandarizada ÷ desvío del componente; suman el índice). Los controles de robustez del
+Excel (sin IPC, winsorizado) no se publican.
 """
 
 from __future__ import annotations
@@ -67,12 +69,31 @@ VARIABLES = {
     "EPU (Z)": ("Incertidumbre de política económica (EPU)", "epu"),
     "GT (Z)": ("Búsquedas en Google (Google Trends)", "google-trends"),
 }
+# Términos de Google Trends de la versión GT (hoja «Mensual», ya estandarizados) -> (nombre, identificador).
+VARIABLES_GT = {
+    "(Z) GT 'incertidumbre'": ("«incertidumbre»", "incertidumbre"),
+    "(Z) GT 'que va a pasar'": ("«qué va a pasar»", "que-va-a-pasar"),
+    "(Z) GT 'ansiedad'": ("«ansiedad»", "ansiedad"),
+    "(Z) GT 'estres'": ("«estrés»", "estres"),
+    "(Z) GT 'panico'": ("«pánico»", "panico"),
+    "(Z) GT 'nervios'": ("«nervios»", "nervios"),
+    "(Z) GT 'ataque de panico'": ("«ataque de pánico»", "ataque-de-panico"),
+    "(Z) GT 'conseguir trabajo'": ("«conseguir trabajo»", "conseguir-trabajo"),
+    "(Z) GT 'que estudiar'": ("«qué estudiar»", "que-estudiar"),
+    "(Z) GT 'comprar dolares'": ("«comprar dólares»", "comprar-dolares"),
+    "(Z) GT 'corralito'": ("«corralito»", "corralito"),
+    "(Z) GT 'devaluacion'": ("«devaluación»", "devaluacion"),
+}
+HOJA_GT = "Mensual"
 VERSIONES = {
     "principal": list(VARIABLES),
     "reducida": ["IPC (Z)", "Incertidumbre IPC", "ICC (Z)", "ICG (Z)", "Volatilidad A3500", "Volatilidad Blue",
                  "Brecha (Z)", "BAIBAR (Z)", "BADLAR (Z)", "GT (Z)"],
+    "gt": list(VARIABLES_GT),
 }
-COLUMNA_INDICE = {"principal": "Índice de incertidumbre (z)", "reducida": "Índice de incertidumbre, versión reducida (z)"}
+COLUMNA_INDICE = {"principal": "Índice de incertidumbre (z)", "reducida": "Índice de incertidumbre, versión reducida (z)",
+                  "gt": "Índice de incertidumbre, versión Google Trends (z)"}
+TODAS = [*VARIABLES, *VARIABLES_GT]
 
 
 def columna_contribucion(variable: str) -> str:
@@ -83,20 +104,33 @@ def _normalizar(nombre: object) -> str:
     return " ".join(str(nombre).split())
 
 
-def leer_variables(ruta: Path) -> pd.DataFrame:
-    """Las quince variables procesadas del Excel de los autores, una fila por mes."""
-    datos = pd.read_excel(ruta, sheet_name=HOJA_ORIGEN)
+def _leer_hoja(ruta: Path, hoja: str, columnas: list[str], obligatorias: bool) -> pd.DataFrame:
+    try:
+        datos = pd.read_excel(ruta, sheet_name=hoja)
+    except ValueError:
+        if obligatorias:
+            raise
+        return pd.DataFrame(columns=["fecha"])
     datos.columns = [_normalizar(c) for c in datos.columns]
-    faltan = [v for v in VARIABLES if v not in datos.columns]
-    if faltan:
-        raise ValueError(f"La hoja {HOJA_ORIGEN} no trae {faltan}")
+    faltan = [v for v in columnas if v not in datos.columns]
+    if faltan and obligatorias:
+        raise ValueError(f"La hoja {hoja} no trae {faltan}")
     datos["fecha"] = pd.to_datetime(datos["Fecha"], errors="coerce")
     datos = datos.dropna(subset=["fecha"])
     datos["fecha"] = datos["fecha"].dt.to_period("M").dt.to_timestamp()
-    salida = datos[["fecha", *VARIABLES]].copy()
-    for variable in VARIABLES:
+    presentes = [v for v in columnas if v in datos.columns]
+    salida = datos[["fecha", *presentes]].copy()
+    for variable in presentes:
         salida[variable] = pd.to_numeric(salida[variable], errors="coerce")
-    return salida.drop_duplicates("fecha", keep="last").sort_values("fecha").reset_index(drop=True)
+    return salida.drop_duplicates("fecha", keep="last")
+
+
+def leer_variables(ruta: Path) -> pd.DataFrame:
+    """Las quince variables procesadas y los doce términos de Google Trends del Excel de los autores, por mes."""
+    variables = _leer_hoja(ruta, HOJA_ORIGEN, list(VARIABLES), obligatorias=True)
+    terminos = _leer_hoja(ruta, HOJA_GT, list(VARIABLES_GT), obligatorias=False)
+    salida = variables.merge(terminos, on="fecha", how="outer") if len(terminos.columns) > 1 else variables
+    return salida.sort_values("fecha").reset_index(drop=True)
 
 
 def congelar_version(variables: pd.DataFrame, columnas: list[str]) -> dict:
@@ -123,7 +157,15 @@ def cargar_parametros(ruta: Path = PARAMETROS) -> dict:
 def referencia(parametros: dict) -> pd.DataFrame:
     datos = pd.DataFrame(parametros["referencia"])
     datos["fecha"] = pd.to_datetime(datos["fecha"])
-    return datos
+    return datos.astype({v: float for v in datos.columns if v != "fecha"})
+
+
+def _columna_nueva(variables: pd.DataFrame, variable: str) -> str | None:
+    """La columna de ``variable`` en los datos nuevos: el mismo nombre, o el del término sin estandarizar."""
+    for nombre in (variable, variable.removeprefix("(Z) ")):
+        if nombre in variables.columns:
+            return nombre
+    return None
 
 
 def reanclar(variables: pd.DataFrame, parametros: dict) -> pd.DataFrame:
@@ -131,8 +173,14 @@ def reanclar(variables: pd.DataFrame, parametros: dict) -> pd.DataFrame:
     ref = referencia(parametros).set_index("fecha")
     nuevo = variables.set_index("fecha")
     salida = pd.DataFrame(index=nuevo.index.union(ref.index))
-    for variable in VARIABLES:
-        comun = pd.concat([nuevo[variable].rename("x"), ref[variable].rename("y")], axis=1).dropna()
+    for variable in [v for v in TODAS if v in ref.columns]:
+        columna = _columna_nueva(variables, variable)
+        if columna is None:
+            if variable in VARIABLES:
+                raise ValueError(f"Faltan los datos de {variable}")
+            salida[variable] = ref[variable].reindex(salida.index)   # sin términos nuevos: sólo la muestra
+            continue
+        comun = pd.concat([nuevo[columna].rename("x"), ref[variable].rename("y")], axis=1).dropna()
         if len(comun) < 24:
             raise ValueError(f"{variable}: sólo {len(comun)} meses en común con la muestra congelada")
         pendiente, ordenada = np.polyfit(comun["x"], comun["y"], 1)
@@ -141,17 +189,21 @@ def reanclar(variables: pd.DataFrame, parametros: dict) -> pd.DataFrame:
         if r2 < R2_MINIMO or pendiente <= 0:
             raise ValueError(f"{variable}: en los meses de la muestra no es la misma serie (R² {r2:.6f}); "
                              "revisar el Excel antes de cargarlo")
-        salida[variable] = ordenada + pendiente * nuevo[variable].reindex(salida.index)
-        salida.loc[ref.index, variable] = ref[variable]
+        salida[variable] = ordenada + pendiente * nuevo[columna].reindex(salida.index)
+        muestra = ref[variable].dropna()
+        salida.loc[muestra.index, variable] = muestra
     return salida.reset_index().rename(columns={"index": "fecha"})
 
 
 def calcular(variables: pd.DataFrame, parametros: dict) -> pd.DataFrame:
     """Índices y contribuciones con los parámetros congelados; sólo los meses con todas las variables."""
     resultado = variables[["fecha"]].copy()
-    muestra = set(pd.to_datetime(parametros["referencia"]["fecha"]))
+    ref = referencia(parametros)
     for version, p in parametros["versiones"].items():
         columnas = p["variables"]
+        if any(c not in variables.columns for c in columnas):
+            continue
+        muestra = set(ref.loc[ref[columnas].notna().all(axis=1), "fecha"])
         estandar = (variables[columnas].to_numpy(dtype=float) - p["media"]) / p["desvio"]
         completo = ~np.isnan(estandar).any(axis=1)
         nuevos = completo & ~variables["fecha"].isin(muestra).to_numpy()
@@ -166,7 +218,8 @@ def calcular(variables: pd.DataFrame, parametros: dict) -> pd.DataFrame:
         if version == "principal":
             for posicion, variable in enumerate(columnas):
                 resultado[columna_contribucion(variable)] = np.where(completo, aportes[:, posicion], np.nan)
-    resultado = resultado.dropna(subset=[COLUMNA_INDICE["principal"]])
+    indices = [c for c in COLUMNA_INDICE.values() if c in resultado.columns]
+    resultado = resultado.dropna(how="all", subset=indices)
     return resultado.sort_values("fecha").reset_index(drop=True)
 
 
@@ -192,6 +245,12 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
          "Desvíos estándar",
          "Versión con diez variables: sin VIX, riesgo país y su volatilidad, EPU ni volatilidad del MERVAL. Correlación "
          "de 0,988 con el índice principal."),
+        ("incertidumbre-gt-z-m", COLUMNA_INDICE["gt"], "Índice de incertidumbre multidimensional, versión Google Trends",
+         "Desvíos estándar",
+         "Primer componente principal de doce búsquedas en Google en la Argentina (" +
+         ", ".join(nombre for nombre, _ in VARIABLES_GT.values()) + "), cada una estandarizada; explica el 60,4 % de "
+         "su varianza y tiene una correlación de 0,81 con el índice principal. No está en el documento: es una versión "
+         "del Excel de trabajo de los autores, con su propia muestra (2004-01 a 2025-12)."),
     ]
     definiciones += [
         (f"incertidumbre-contribucion-{VARIABLES[v][1]}-m", columna_contribucion(v),
@@ -202,6 +261,8 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
     ]
     filas = []
     for id_serie, columna, nombre, unidad, descripcion in definiciones:
+        if columna not in datos.columns:
+            continue
         valores = datos[["fecha", columna]].dropna()
         filas.append({
             "ID": id_serie, "Código fuente": CODIGO, "Nombre serie": nombre, "Variable": id_serie.removesuffix("-m"),
@@ -221,7 +282,7 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
 def congelar(ruta: Path) -> dict:
     """Una sola vez, con el Excel del documento: los parámetros y la muestra, verificados contra sus hojas PCA."""
     variables = leer_variables(ruta)
-    hojas = {"principal": "PCA 15var", "reducida": "PCA Redux"}
+    hojas = {"principal": "PCA 15var", "reducida": "PCA Redux", "gt": "PCA GT"}
     publicados = {}
     for version, hoja in hojas.items():
         pca = pd.read_excel(ruta, sheet_name=hoja)
@@ -230,21 +291,31 @@ def congelar(ruta: Path) -> dict:
     meses = publicados["principal"].index
     if not meses.equals(publicados["reducida"].index):
         raise ValueError("Las hojas PCA 15var y PCA Redux no tienen los mismos meses")
-    muestra = variables[variables["fecha"].isin(meses)].reset_index(drop=True)
-    if len(muestra) != len(meses) or muestra[list(VARIABLES)].isna().any().any():
-        raise ValueError("La muestra no tiene las quince variables en todos los meses de PCA 15var")
+    todos = meses.union(publicados["gt"].index)
+    muestra = variables[variables["fecha"].isin(todos)].reset_index(drop=True)
+    versiones = {}
+    for version, columnas in VERSIONES.items():
+        propia = muestra[muestra["fecha"].isin(publicados[version].index)]
+        if len(propia) != len(publicados[version]) or propia[columnas].isna().any().any():
+            raise ValueError(f"La muestra de la versión {version} no tiene todas sus variables en todos sus meses")
+        versiones[version] = congelar_version(propia, columnas)
+    referencia_datos = muestra[["fecha"]].copy()
+    for variable in TODAS:
+        usan = [v for v, columnas in VERSIONES.items() if variable in columnas]
+        en_muestra = muestra["fecha"].isin(set().union(*(set(publicados[v].index) for v in usan)))
+        referencia_datos[variable] = muestra[variable].where(en_muestra)
     parametros = {
         "documento": DOCUMENTO,
         "muestra": {"desde": f"{meses.min():%Y-%m}", "hasta": f"{meses.max():%Y-%m}", "meses": len(meses)},
-        "versiones": {version: congelar_version(muestra, columnas) for version, columnas in VERSIONES.items()},
-        "referencia": {"fecha": [f"{f:%Y-%m-%d}" for f in muestra["fecha"]],
-                       **{v: muestra[v].tolist() for v in VARIABLES}},
-        "publicado": {"fecha": [f"{f:%Y-%m-%d}" for f in meses],
-                      **{version: serie.tolist() for version, serie in publicados.items()}},
+        "versiones": versiones,
+        "referencia": {"fecha": [f"{f:%Y-%m-%d}" for f in referencia_datos["fecha"]],
+                       **{v: [None if pd.isna(x) else float(x) for x in referencia_datos[v]] for v in TODAS}},
+        "publicado": {version: {"fecha": [f"{f:%Y-%m-%d}" for f in serie.index], "z": serie.tolist()}
+                      for version, serie in publicados.items()},
     }
-    calculado = calcular(muestra, parametros).set_index("fecha")
+    calculado = calcular(referencia(parametros), parametros).set_index("fecha")
     for version, serie in publicados.items():
-        diferencia = (calculado[COLUMNA_INDICE[version]] - serie).abs().max()
+        diferencia = (calculado[COLUMNA_INDICE[version]].reindex(serie.index) - serie).abs().max()
         if diferencia > 1e-9:
             raise ValueError(f"La versión {version} no reproduce la hoja {hojas[version]} (diferencia {diferencia})")
     return parametros

@@ -97,9 +97,9 @@ El inventario publica `ITCRB Estados Unidos (mensual)` como serie adicional, con
 
 ## Indicadores de «Dollars Left Untouched» (IIEP, AAEP 2026)
 
-`scraper_IIEP_restriccion_cambiaria.py` publica el índice de restricción a la compra de dólares para atesoramiento de personas humanas (R, de 0 a 100) y sus componentes: el puntaje de acceso A, que califica las reglas del BCRA, y el recargo impositivo T (impuesto PAIS más percepciones). Se calcula por código desde `scrapers/eventos/restriccion_cambiaria.json`, que se edita cuando el BCRA o ARCA cambian una regla.
+`scraper_IIEP_restriccion_cambiaria.py` publica el índice de restricción a la compra de dólares para atesoramiento de personas humanas (R, de 0 a 100) y sus componentes: el puntaje de acceso A, que califica las reglas del BCRA, y el recargo impositivo T (impuesto PAIS más percepciones). Se calcula por código desde `scrapers/eventos/restriccion_cambiaria.json`, que se edita cuando el BCRA o ARCA cambian una regla. Desde 2026-09 los valores son provisorios hasta que los confirme el repositorio de los autores.
 
-`semilla_IIEP_incertidumbre.py` publica el índice de incertidumbre multidimensional (primer componente principal de quince variables, en desvíos estándar), su versión reducida de diez variables y la contribución de cada variable. Es una semilla (`docs/semillas.md`, caso b) con los parámetros del documento congelados; los meses nuevos los agrega Hermes recargando su Excel actualizado.
+`semilla_IIEP_incertidumbre.py` publica el índice de incertidumbre multidimensional (primer componente principal de quince variables, en desvíos estándar), su versión reducida de diez variables, la versión Google Trends (doce búsquedas) y la contribución de cada variable. Es una semilla (`docs/semillas.md`, caso b) con los parámetros del documento congelados; los meses nuevos los agrega Hermes recargando su Excel actualizado.
 
 ## Otras fuentes
 
