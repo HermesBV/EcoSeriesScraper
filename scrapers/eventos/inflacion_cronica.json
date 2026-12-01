@@ -2,16 +2,25 @@
  "_como_se_arma": "No se edita a mano. Se arma con «python -m scrapers.semilla_IIEP_inflacion_cronica armar» desde semillas/iiep-inflacion-cronica/ (Inflaciones crónicas.xlsx de los autores y programas.csv, la transcripción de las tablas 1 y 2 con el ancla de la nota 10), que no se versionan.",
  "articulo": "Palazzo, G., Rapetti, M. y Waldman, J. (2025). «Stabilization programs in chronic-inflation countries: evidence from Latin America». Oxford Development Studies, 53(4), 407–441. https://doi.org/10.1080/13600818.2025.2544259",
  "version_abierta": "https://mpra.ub.uni-muenchen.de/123716/",
- "catalogo_brotes": "Waldman, J. (2024). «Chronic inflation and the costs of not addressing an upsurge in time». Documento de trabajo N.º 4771, Asociación Argentina de Economía Política (AAEP). https://aaep.org.ar/works/works2024/4771.pdf",
+ "catalogo_brotes": "Waldman, J. (2024). «Chronic inflation and the costs of not addressing an upsurge in time». Anales de la LIX Reunión Anual de la AAEP, N.º 4771. https://aaep.org.ar/works/works2024/4771.pdf",
  "fuentes": {
-  "programas": "Palazzo, Rapetti y Waldman (2025): Tabla 1 (programas), Tabla 2 (resultado) y nota 10 (ancla).",
-  "brotes": "Planilla de los autores (286 brotes, 1961–2022), con el criterio del catálogo de Waldman (2024); países en castellano y región según la clasificación actual del Banco Mundial."
+  "programas": "Tabla 1 (programas, fecha y nombre), Tabla 2 (resultado) y nota 10 (ancla) de Palazzo, Rapetti y Waldman (2025); versión de trabajo MPRA 123716 (2025). El mes de la duradera de Bolivia 1985: Equilibra, Documento de Trabajo N.º 4 (2023), p. 14.",
+  "brotes": "Planilla de los autores, con el criterio de Waldman (2024); el documento de 2024 cuenta 332 brotes en 125 países, así que parece otra versión del catálogo. País en castellano e ISO3 propios; región: clasificación actual del Banco Mundial."
  },
  "notas": [
-  "Bolivia 1985: la duradera es la Nueva Política Económica de septiembre; el programa de febrero fracasó.",
-  "Nicaragua 1988: la nota 10 dice «otra ancla» sin dar el mes. Se asigna al programa de febrero (conversión monetaria del Decreto 306, que inmoviliza depósitos); el de junio queda con ancla cambiaria.",
-  "Argentina, Brasil, Chile y Uruguay casi no tienen brotes en las décadas de 1960 a 1980: ya venían con inflación alta desde antes de 1960 y el catálogo los excluye hasta que vuelven a inflación baja."
+  "Bolivia 1985 tiene dos programas. La duradera es la de septiembre, la Nueva Política Económica (Equilibra, Documento de Trabajo N.º 4, 2023, p. 14); la de febrero es un fracaso. El ancla se dedujo de la Tabla 7, que pide cuatro duraderas con otra ancla: otra para septiembre y cambiaria para febrero (inferida).",
+  "Nicaragua 1988 tiene dos programas, los dos fracasos. El paper cuenta uno de ellos con otra ancla sin dar el mes; se asigna al de febrero, el de la Ley N.º 306/1988 de conversión monetaria (Tabla A.1), y cambiaria al de junio (inferida).",
+  "«Crónica» no significa lo mismo en las dos tablas: en el paper, un país tiene inflación crónica si su inflación interanual promedió más de 20 % en los dos años previos; en la planilla de brotes, un brote es crónico si la inflación se quedó por encima del 20 %, con idas y vueltas, más de 24 meses.",
+  "Un brote se cuenta sólo cuando el país viene de inflación baja: los que ya tenían inflación alta (como Argentina en los ochenta) no suman brotes nuevos mientras no bajen del 20 % por 18 meses."
  ],
+ "inferidos": {
+  "ancla": [
+   16,
+   17,
+   35,
+   36
+  ]
+ },
  "programas": [
   {"n": 1, "pais": "Argentina", "iso3": "ARG", "fecha": "1973-06", "nombre": "Pacto Social", "resultado": "transitoria", "ancla": "cambiaria"},
   {"n": 2, "pais": "Argentina", "iso3": "ARG", "fecha": "1976-04", "nombre": null, "resultado": "fracaso", "ancla": "otra"},

@@ -83,6 +83,15 @@ class CatalogoVersionadoTests(unittest.TestCase):
         self.assertEqual(por_decada, {"196": [4, 8, 0], "197": [30, 41, 1], "198": [17, 34, 0], "199": [16, 32, 1],
                                       "200": [9, 38, 0], "201": [15, 17, 1], "202": [10, 11, 1]})
 
+    def test_notas_corregidas(self) -> None:
+        notas = " ".join(self.datos["notas"])
+        self.assertNotIn("excluye", notas)
+        self.assertIn("Ley N.º 306/1988", notas)
+        self.assertIn("Equilibra", notas)
+        self.assertIn("Anales de la LIX Reunión Anual de la AAEP, N.º 4771", self.datos["catalogo_brotes"])
+        self.assertIn("332 brotes en 125 países", self.datos["fuentes"]["brotes"])
+        self.assertEqual(self.datos["inferidos"], {"ancla": [16, 17, 35, 36]})
+
     def test_sin_clasificar_y_paises_traducidos(self) -> None:
         sin = sorted((b["pais"], b["fecha"]) for b in self.datos["brotes"] if b["cronica"] is None)
         self.assertEqual(sin, [("Libia", "1978-01"), ("Pakistán", "2022-06"), ("Siria", "2019-12"), ("Togo", "1994-02")])
@@ -104,6 +113,7 @@ class CatalogoVersionadoTests(unittest.TestCase):
         programas, brotes = ic.tabla_programas(self.datos), ic.tabla_brotes(self.datos)
         self.assertEqual((len(programas), len(brotes)), (46, 286))
         self.assertTrue(programas["fecha"].is_unique and brotes["fecha"].is_unique)
+        self.assertEqual(sorted(programas.loc[programas["Ancla inferida"].eq("Sí"), "N.º"]), [16, 17, 35, 36])
         mes = programas[programas["Mes"].eq("1990-08")]
         self.assertEqual(list(mes["fecha"].dt.day), [1, 2])
         self.assertTrue((pd.to_datetime(brotes["Mes"]).dt.to_period("M") == brotes["fecha"].dt.to_period("M")).all())
@@ -260,13 +270,26 @@ class InflacionBancoMundialTests(unittest.TestCase):
         hko = {("ARG", 1970): 13.6, ("ARG", 1971): 34.7, ("BOL", 1970): 3.9}   # BOL 1971: hueco, no se rellena
         wdi = {("BOL", 1969): 2.2, ("BOL", 1971): 99.0, ("BOL", 1972): 6.5, ("ARG", 1960): None}
         wdi = {k: v for k, v in wdi.items() if v is not None}
-        datos = bm.combinar(hko, range(1970, 1972), wdi).set_index("fecha")
+        hko[("ARG", 1970)] = 13.586899757385254   # float32 de HKO
+        rangos = {iso3: range(1970, 1972) for iso3 in bm.PAISES}
+        datos = bm.combinar(hko, rangos, wdi).set_index("fecha")
         self.assertEqual(list(datos.index.year), [1969, 1970, 1971, 1972])   # 1960–68 sin dato en nadie
         self.assertTrue(pd.isna(datos.loc["1971-01-01", "Bolivia"]))
+        self.assertTrue(pd.isna(datos.loc["1971-01-01", "Fuente: Bolivia"]))
         self.assertEqual(datos.loc["1971-01-01", "Argentina"], 34.7)
+        self.assertEqual(datos.loc["1970-01-01", "Argentina"], 13.5869)   # 7 cifras significativas
         self.assertEqual(datos.loc["1972-01-01", "Bolivia"], 6.5)
-        self.assertEqual(list(datos["Fuente"].str.contains("WDI")), [True, False, False, True])
-        self.assertEqual(list(datos.columns), [*bm.PAISES.values(), "Fuente"])
+        self.assertEqual(datos.loc["1972-01-01", "Fuente: Bolivia"], "WDI (Banco Mundial)")
+        self.assertEqual(datos.loc["1970-01-01", "Fuente: Bolivia"], "Ha, Kose y Ohnsorge (Banco Mundial)")
+        self.assertEqual(list(datos.columns), [*bm.PAISES.values(), *(f"Fuente: {n}" for n in bm.PAISES.values())])
+
+    def test_el_rango_de_hko_es_por_pais(self) -> None:
+        rangos = {iso3: range(1970, 1972) for iso3 in bm.PAISES}
+        rangos["VEN"] = range(1970, 1971)
+        datos = bm.combinar({("VEN", 1970): 1.0, ("ARG", 1971): 2.0}, rangos,
+                            {("VEN", 1971): 9.0, ("ARG", 1971): 99.0}).set_index("fecha")
+        self.assertEqual(datos.loc["1971-01-01", "Venezuela"], 9.0)   # fuera del rango de HKO de Venezuela
+        self.assertEqual(datos.loc["1971-01-01", "Argentina"], 2.0)   # dentro del de Argentina
 
     def test_lee_hko_y_su_version(self) -> None:
         libro = Workbook()
@@ -280,8 +303,8 @@ class InflacionBancoMundialTests(unittest.TestCase):
         hoja.append(["USA", 111, "United States", "Inflation", "Headline Consumer Price Inflation", 5.7, 4.4])
         ruta = self.carpeta / "hko.xlsx"
         libro.save(ruta)
-        valores, rango, version = bm.leer_hko(ruta)
-        self.assertEqual((rango, version, len(valores)), (range(1970, 1972), "April 2025", 26))
+        valores, rangos, version = bm.leer_hko(ruta)
+        self.assertEqual((rangos["ARG"], version, len(valores)), (range(1970, 1972), "April 2025", 26))
         self.assertNotIn(("USA", 1970), valores)
 
     def test_lee_wdi(self) -> None:
@@ -326,11 +349,12 @@ class InflacionBancoMundialTests(unittest.TestCase):
             self.assertTrue(bm.bajar("u", ruta, 0.0, caida)[1].startswith("copia"))
 
     def test_indice_con_las_advertencias(self) -> None:
-        datos = bm.combinar({(iso3, 1970): 1.0 for iso3 in bm.PAISES}, range(1970, 1971), {})
+        datos = bm.combinar({(iso3, 1970): 1.0 for iso3 in bm.PAISES}, {i: range(1970, 1971) for i in bm.PAISES}, {})
         filas = bm.filas_indice(datos, "April 2025").set_index("Columna BD")
         self.assertEqual(len(filas), 13)
         self.assertIn("INDEC intervenido", filas.loc["Argentina", "Descripción"])
-        self.assertIn("CEPAL, en 1988", filas.loc["Nicaragua", "Descripción"])
+        self.assertIn("pico de la hiperinflación en 1988", filas.loc["Nicaragua", "Descripción"])
+        self.assertIn("2014–2015", filas.loc["Argentina", "Descripción"])
         self.assertIn("April 2025", filas.loc["Bolivia", "Descripción"])
         self.assertTrue(filas["Institución"].eq("Banco Mundial").all())
 

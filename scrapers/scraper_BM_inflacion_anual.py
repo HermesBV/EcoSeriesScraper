@@ -5,10 +5,10 @@ variación porcentual del promedio anual del índice de precios al consumidor, u
 
 * Fuente principal: Ha, Kose y Ohnsorge, *A Cross-Country Database of Inflation* (Banco Mundial),
   hoja ``hcpi_a`` («Headline Consumer Price Inflation», promedio anual), de 1970 al último año que trae.
-* El WDI (``FP.CPI.TOTL.ZG``, origen FMI IFS) **sólo** completa los años fuera de ese rango: 1960–1969 y,
-  si HKO no lo trae todavía, el año más reciente.
+* El WDI (``FP.CPI.TOTL.ZG``, origen FMI IFS) **sólo** completa los años fuera del rango de HKO de cada país:
+  1960–1969 y, si HKO no lo trae todavía, el año más reciente.
 
-La columna ``Fuente`` dice de cuál salió cada año. Sin empalmes ni interpolación: un año sin dato en la
+La columna ``Fuente: <país>`` dice de cuál salió cada año de cada país. Sin empalmes ni interpolación: un año sin dato en la
 fuente que le toca queda vacío (Argentina no tiene 1960–1969 en el WDI, por ejemplo).
 
 HKO es un xlsx de 5,6 MB que el Banco Mundial reemplaza en el lugar dos veces por año: se guarda en
@@ -51,16 +51,14 @@ PAISES: dict[str, str] = {
     "ECU": "Ecuador", "GTM": "Guatemala", "MEX": "México", "NIC": "Nicaragua", "PER": "Perú",
     "DOM": "República Dominicana", "URY": "Uruguay", "VEN": "Venezuela",
 }
-FUENTES: dict[str, str] = {
-    "HKO": "Banco Mundial, Ha, Kose y Ohnsorge (hcpi_a)",
-    "WDI": f"Banco Mundial, WDI ({INDICADOR_WDI})",
-}
+FUENTES: dict[str, str] = {"HKO": "Ha, Kose y Ohnsorge (Banco Mundial)", "WDI": "WDI (Banco Mundial)"}
+CIFRAS: int = 7   # cifras significativas: HKO viene en float32 y sin esto publica ruido (58.44589996337891)
 # Advertencias que se publican con la serie del país (y que muestra SeriesMacro).
 NOTAS: dict[str, str] = {
-    "ARG": ("Entre 2007 y 2015 es el IPC oficial del INDEC intervenido, que subestima la inflación; HKO trae para "
-            "2014–2016 valores más altos, de origen no documentado."),
-    "NIC": ("Entre 1985 y 1990, el FMI (vía Ha, Kose y Ohnsorge) ubica el pico de la hiperinflación en 1987; la "
-            "CEPAL, en 1988 (≈14.450 %). Los valores parecen corridos un año."),
+    "ARG": ("Argentina 2007–2013: IPC oficial del INDEC intervenido, que subestima la inflación. 2014–2015: Ha, Kose "
+            "y Ohnsorge traen valores de otra fuente, no documentada."),
+    "NIC": ("Nicaragua 1985–1991: la serie del FMI (vía Ha, Kose y Ohnsorge) parece corrida un año; la CEPAL ubica el "
+            "pico de la hiperinflación en 1988 (≈14.450 %) y no en 1987, y da ≈2.945 % para 1991."),
 }
 
 
@@ -114,8 +112,16 @@ def bajar(url: str, ruta: Path, cada: float = 0.0, sesion: requests.Session | No
     return ruta, "bajado"
 
 
-def leer_hko(ruta: Path) -> tuple[dict[tuple[str, int], float], range, str]:
-    """Valores de ``hcpi_a`` de los 13 países, el rango de años con dato y la versión de la hoja ``Intro``."""
+def columna_fuente(nombre: str) -> str:
+    return f"Fuente: {nombre}"
+
+
+def redondear(valor: float) -> float:
+    return float(f"{valor:.{CIFRAS}g}")
+
+
+def leer_hko(ruta: Path) -> tuple[dict[tuple[str, int], float], dict[str, range], str]:
+    """Valores de ``hcpi_a`` de los 13 países, el rango de años con dato de cada país y la versión de ``Intro``."""
     from openpyxl import load_workbook
     libro = load_workbook(ruta, read_only=True, data_only=True)
     try:
@@ -141,8 +147,11 @@ def leer_hko(ruta: Path) -> tuple[dict[tuple[str, int], float], range, str]:
     faltan = set(PAISES) - {pais for pais, _ in valores}
     if faltan:
         raise ValueError(f"{HOJA_HKO} no trae a {sorted(faltan)}")
-    anios = [anio for _, anio in valores]
-    return valores, range(min(anios), max(anios) + 1), version
+    rangos = {}
+    for iso3 in PAISES:
+        anios = [anio for pais, anio in valores if pais == iso3]
+        rangos[iso3] = range(min(anios), max(anios) + 1)
+    return valores, rangos, version
 
 
 def leer_wdi(ruta: Path) -> dict[tuple[str, int], float]:
@@ -153,21 +162,24 @@ def leer_wdi(ruta: Path) -> dict[tuple[str, int], float]:
             for r in registros or [] if r.get("value") is not None and r.get("countryiso3code") in PAISES}
 
 
-def combinar(hko: dict[tuple[str, int], float], rango_hko: range, wdi: dict[tuple[str, int], float]) -> pd.DataFrame:
-    """Un año por fila y un país por columna; HKO dentro de su rango, WDI fuera. Sin rellenar huecos."""
-    ultimo = max([anio for _, anio in wdi] + [rango_hko.stop - 1])
+def combinar(hko: dict[tuple[str, int], float], rangos: dict[str, range],
+             wdi: dict[tuple[str, int], float]) -> pd.DataFrame:
+    """Un año por fila; por país, su valor y su fuente: HKO dentro del rango de ese país, WDI fuera. Sin rellenar."""
+    ultimo = max([anio for _, anio in wdi] + [rango.stop - 1 for rango in rangos.values()])
     filas = []
     for anio in range(INICIO, ultimo + 1):
-        fuente, valores = ("HKO", hko) if anio in rango_hko else ("WDI", wdi)
-        fila = {"fecha": pd.Timestamp(anio, 1, 1)}
-        fila.update({nombre: valores.get((iso3, anio)) for iso3, nombre in PAISES.items()})
-        if any(v is not None for k, v in fila.items() if k != "fecha"):
-            fila["Fuente"] = FUENTES[fuente]
+        fila: dict[str, object] = {"fecha": pd.Timestamp(anio, 1, 1)}
+        for iso3, nombre in PAISES.items():
+            fuente = "HKO" if anio in rangos.get(iso3, range(0)) else "WDI"
+            valor = (hko if fuente == "HKO" else wdi).get((iso3, anio))
+            fila[nombre] = None if valor is None else redondear(valor)
+            fila[columna_fuente(nombre)] = None if valor is None else FUENTES[fuente]
+        if any(fila[nombre] is not None for nombre in PAISES.values()):
             filas.append(fila)
     datos = pd.DataFrame(filas)
     for nombre in PAISES.values():
         datos[nombre] = pd.to_numeric(datos[nombre], errors="coerce")
-    return datos.reindex(columns=["fecha", *PAISES.values(), "Fuente"])
+    return datos.reindex(columns=["fecha", *PAISES.values(), *(columna_fuente(n) for n in PAISES.values())])
 
 
 def filas_indice(datos: pd.DataFrame, version_hko: str = "") -> pd.DataFrame:
@@ -175,8 +187,8 @@ def filas_indice(datos: pd.DataFrame, version_hko: str = "") -> pd.DataFrame:
     comun = (
         f" Variación porcentual del promedio anual del IPC. De 1970 al último año que trae, Ha, Kose y Ohnsorge, "
         f"«A Cross-Country Database of Inflation»{version}, hoja hcpi_a; fuera de ese rango (1960–1969 y el año más "
-        f"reciente), el WDI ({INDICADOR_WDI}). Sin empalmes: la columna Fuente dice de cuál sale cada año y un año sin "
-        "dato queda vacío."
+        f"reciente), el WDI ({INDICADOR_WDI}). Sin empalmes: la columna «Fuente: <país>» dice de cuál sale cada año y un "
+        "año sin dato queda vacío. Valores con 7 cifras significativas."
     )
     filas = []
     for iso3, nombre in PAISES.items():
@@ -204,13 +216,14 @@ def procesar() -> dict[str, object]:
     sesion = requests.Session()
     ruta_hko, estado_hko = bajar(URL_HKO, CARPETA / ARCHIVO_HKO, UNA_SEMANA, sesion)
     ruta_wdi, estado_wdi = bajar(url_wdi(), CARPETA / ARCHIVO_WDI, 0.0, sesion)
-    hko, rango, version = leer_hko(ruta_hko)
-    datos = combinar(hko, rango, leer_wdi(ruta_wdi))
+    hko, rangos, version = leer_hko(ruta_hko)
+    datos = combinar(hko, rangos, leer_wdi(ruta_wdi))
     datos.attrs[SOLO_FECHAS_DE_LA_FUENTE] = True
     guardar_datos_preservando_formato(ARCHIVO_BD, {HOJA: datos}, {HOJA: "A"}, {HOJA})
     generar(filas_indice(datos, version))
     resumen = {"anios": len(datos), "desde": datos["fecha"].min().year, "hasta": datos["fecha"].max().year,
-               "hko": f"{rango.start}-{rango.stop - 1} ({version or 'sin versión'}, {estado_hko})", "wdi": estado_wdi}
+               "hko": f"{min(r.start for r in rangos.values())}-{max(r.stop for r in rangos.values()) - 1} "
+                      f"({version or 'sin versión'}, {estado_hko})", "wdi": estado_wdi}
     print(f"BM inflación anual terminado: {resumen}", flush=True)
     return resumen
 

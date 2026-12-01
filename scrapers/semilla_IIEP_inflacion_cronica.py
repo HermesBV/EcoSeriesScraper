@@ -5,12 +5,12 @@ Dos catálogos que no son series de tiempo:
 * **Programas**: los 46 programas de estabilización de 13 países de América Latina, 1970–2020, de la
   Tabla 1 de Palazzo, Rapetti y Waldman (2025), con el resultado de la Tabla 2 (estabilización
   duradera, transitoria o fracaso) y el ancla de la nota 10 (cambiaria u otra).
-* **Brotes**: 286 brotes de inflación alta en 105 países, 1961–2022, de la planilla de los autores, que
-  sigue el criterio del catálogo mundial de Waldman (2024): cada fila es el mes en que un país que venía
-  con al menos 18 meses de inflación interanual menor a 20 % llega al 20 %. ``cronica`` describe el
-  episodio que empieza: 1 si la inflación se quedó arriba del 20 % más de 24 meses (el episodio dura más
-  de 3,5 años), 0 si volvió antes a inflación baja y vacío si no se pudo clasificar (empezó tarde o
-  faltan datos). No es el «crónico» del artículo, que describe al país (inflación promedio de los dos
+* **Brotes**: 286 brotes de inflación alta en 105 países, 1961–2022, de la planilla de los autores, con
+  el criterio de Waldman (2024); el documento de 2024 cuenta 332 brotes en 125 países, así que parece otra
+  versión del catálogo. Cada fila es el mes en que un país que venía con al menos 18 meses de inflación
+  interanual menor a 20 % llega al 20 %. ``cronica`` describe el episodio que empieza: 1 si la inflación
+  se quedó por encima del 20 %, con idas y vueltas, más de 24 meses; 0 si volvió antes a inflación baja y
+  vacío si no se pudo clasificar (empezó tarde o faltan datos). No es el «crónico» del artículo, que describe al país (inflación promedio de los dos
   años previos mayor a 20 %).
 
 Los crudos (``Inflaciones crónicas.xlsx`` de los autores y ``programas.csv``, la transcripción de las
@@ -60,14 +60,16 @@ ARTICULO: str = (
     "https://doi.org/10.1080/13600818.2025.2544259"
 )
 CATALOGO: str = (
-    "Waldman, J. (2024). «Chronic inflation and the costs of not addressing an upsurge in time». Documento de "
-    "trabajo N.º 4771, Asociación Argentina de Economía Política (AAEP). https://aaep.org.ar/works/works2024/4771.pdf"
+    "Waldman, J. (2024). «Chronic inflation and the costs of not addressing an upsurge in time». Anales de la LIX "
+    "Reunión Anual de la AAEP, N.º 4771. https://aaep.org.ar/works/works2024/4771.pdf"
 )
 VERSION_ABIERTA: str = "https://mpra.ub.uni-muenchen.de/123716/"
 
 RESULTADOS: dict[str, str] = {"duradera": "Duradera", "transitoria": "Transitoria", "fracaso": "Fracaso"}
 ANCLAS: dict[str, str] = {"cambiaria": "Cambiaria", "otra": "Otra"}
 CLASES_BROTE: dict[int | None, str] = {1: "Crónico", 0: "No crónico", None: "Sin clasificar"}
+# Programas cuya ancla no da el paper y se dedujo: Bolivia 1985 (Tabla 7) y Nicaragua 1988 (p. 24, Tabla A.1).
+ANCLA_INFERIDA: frozenset[int] = frozenset({16, 17, 35, 36})
 LATAM: str = "América Latina y el Caribe"
 
 # Conteos del artículo (tablas 1, 2 y 7, nota 10) y de la planilla: ``armar`` frena si no dan.
@@ -301,17 +303,31 @@ def armar(excel: Path, programas: Path, esperados: dict[str, int] | None = None)
         ),
         "articulo": ARTICULO, "version_abierta": VERSION_ABIERTA, "catalogo_brotes": CATALOGO,
         "fuentes": {
-            "programas": "Palazzo, Rapetti y Waldman (2025): Tabla 1 (programas), Tabla 2 (resultado) y nota 10 (ancla).",
-            "brotes": ("Planilla de los autores (286 brotes, 1961–2022), con el criterio del catálogo de Waldman "
-                       "(2024); países en castellano y región según la clasificación actual del Banco Mundial."),
+            "programas": (
+                "Tabla 1 (programas, fecha y nombre), Tabla 2 (resultado) y nota 10 (ancla) de Palazzo, Rapetti y "
+                "Waldman (2025); versión de trabajo MPRA 123716 (2025). El mes de la duradera de Bolivia 1985: "
+                "Equilibra, Documento de Trabajo N.º 4 (2023), p. 14."),
+            "brotes": (
+                "Planilla de los autores, con el criterio de Waldman (2024); el documento de 2024 cuenta 332 brotes en "
+                "125 países, así que parece otra versión del catálogo. País en castellano e ISO3 propios; región: "
+                "clasificación actual del Banco Mundial."),
         },
+        # Mismo texto que las notas del catálogo de la v2.
         "notas": [
-            "Bolivia 1985: la duradera es la Nueva Política Económica de septiembre; el programa de febrero fracasó.",
-            ("Nicaragua 1988: la nota 10 dice «otra ancla» sin dar el mes. Se asigna al programa de febrero "
-             "(conversión monetaria del Decreto 306, que inmoviliza depósitos); el de junio queda con ancla cambiaria."),
-            ("Argentina, Brasil, Chile y Uruguay casi no tienen brotes en las décadas de 1960 a 1980: ya venían "
-             "con inflación alta desde antes de 1960 y el catálogo los excluye hasta que vuelven a inflación baja."),
+            ("Bolivia 1985 tiene dos programas. La duradera es la de septiembre, la Nueva Política Económica "
+             "(Equilibra, Documento de Trabajo N.º 4, 2023, p. 14); la de febrero es un fracaso. El ancla se dedujo de "
+             "la Tabla 7, que pide cuatro duraderas con otra ancla: otra para septiembre y cambiaria para febrero "
+             "(inferida)."),
+            ("Nicaragua 1988 tiene dos programas, los dos fracasos. El paper cuenta uno de ellos con otra ancla sin dar "
+             "el mes; se asigna al de febrero, el de la Ley N.º 306/1988 de conversión monetaria (Tabla A.1), y "
+             "cambiaria al de junio (inferida)."),
+            ("«Crónica» no significa lo mismo en las dos tablas: en el paper, un país tiene inflación crónica si su "
+             "inflación interanual promedió más de 20 % en los dos años previos; en la planilla de brotes, un brote es "
+             "crónico si la inflación se quedó por encima del 20 %, con idas y vueltas, más de 24 meses."),
+            ("Un brote se cuenta sólo cuando el país viene de inflación baja: los que ya tenían inflación alta (como "
+             "Argentina en los ochenta) no suman brotes nuevos mientras no bajen del 20 % por 18 meses."),
         ],
+        "inferidos": {"ancla": sorted(ANCLA_INFERIDA)},
         "programas": leerProgramas(programas),
         "brotes": leerBrotes(excel),
     }
@@ -381,6 +397,7 @@ def tabla_programas(datos: dict) -> pd.DataFrame:
         "Programa": [p["nombre"] or "" for p in programas],
         "Resultado": [RESULTADOS[p["resultado"]] for p in programas],
         "Ancla": [ANCLAS.get(p["ancla"], "") for p in programas],
+        "Ancla inferida": ["Sí" if p["n"] in set(datos.get("inferidos", {}).get("ancla", [])) else "" for p in programas],
     })
 
 
@@ -410,10 +427,10 @@ def leer(ruta: Path) -> pd.DataFrame:
 
 def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
     comun = (
-        " Un brote es el mes en que la inflación interanual de un país que venía de al menos 18 meses por debajo de "
-        "20 % llega al 20 %; es crónico si la inflación se queda arriba de 20 % más de 24 meses (el episodio dura más "
-        "de 3,5 años). Se cuenta en el año en que empieza. Planilla de los autores con el criterio de Waldman (2024), "
-        "105 países."
+        " Un brote es el mes en que un país que venía con al menos 18 meses de inflación interanual menor a 20 % "
+        "llega al 20 %; es crónico si la inflación se quedó por encima del 20 %, con idas y vueltas, más de 24 meses. "
+        "Se cuenta en el año en que empieza. Planilla de los autores, con el criterio de Waldman (2024); el documento "
+        "de 2024 cuenta 332 brotes en 125 países, así que parece otra versión del catálogo."
     )
     definiciones = {
         "total": ("brotes-inflacion-alta-a", "Brotes de inflación alta que empiezan en el año, en el mundo",
