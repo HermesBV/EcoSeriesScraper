@@ -20,6 +20,7 @@ scrapers/scraper_IIEP_tipo_cambio_real.py
 scrapers/scraper_IIEP_reservas_internacionales.py
 scrapers/scraper_IIEP_restriccion_cambiaria.py
 scrapers/semilla_IIEP_incertidumbre.py
+scrapers/iiep_incertidumbre_fuentes.py
 scrapers/scraper_INDEC_emae.py
 scrapers/scraper_INDEC_sipm.py
 scrapers/scraper_INDEC_isac.py
@@ -100,6 +101,8 @@ El inventario publica `ITCRB Estados Unidos (mensual)` como serie adicional, con
 `scraper_IIEP_restriccion_cambiaria.py` publica el índice de restricción a la compra de dólares para atesoramiento de personas humanas (R, de 0 a 100) y sus componentes: el puntaje de acceso A, que califica las reglas del BCRA, y el recargo impositivo T (impuesto PAIS más percepciones). Se calcula por código desde `scrapers/eventos/restriccion_cambiaria.json`, que se edita cuando el BCRA o ARCA cambian una regla. Desde 2026-09 los valores son provisorios hasta que los confirme el repositorio de los autores.
 
 `semilla_IIEP_incertidumbre.py` publica el índice de incertidumbre multidimensional (primer componente principal de quince variables, en desvíos estándar), su versión reducida de diez variables, la versión Google Trends (doce búsquedas) y la contribución de cada variable. Es una semilla (`docs/semillas.md`, caso b) con los parámetros del documento congelados; los meses nuevos los agrega Hermes recargando su Excel actualizado.
+
+`iiep_incertidumbre_fuentes.py` reconstruye desde sus fuentes las quince variables del índice de incertidumbre, con la metodología del Excel de los autores: inflación (INDEC, con la historia empalmada del Excel hasta 2016) y su incertidumbre (aproximación recursiva al UC-SV de Stock y Watson), brecha y volatilidades del A3500 y del blue (BCRA y Ámbito), volatilidad de la BAIBAR y la BADLAR (BCRA), volatilidad del MERVAL (Garman–Klass: Ámbito y, desde octubre de 2026, el MSCI MERVAL de BYMA), riesgo país y su volatilidad (Ámbito), VIX (FRED), confianza del consumidor y en el gobierno (UTDT), EPU (policyuncertainty.com) y Google Trends. Devuelve la transformación mensual previa a la estandarización; no escribe la base. `python -m scrapers.iiep_incertidumbre_fuentes --validar <xlsx>` compara cada variable con «Variables Procesadas».
 
 ## Otras fuentes
 
