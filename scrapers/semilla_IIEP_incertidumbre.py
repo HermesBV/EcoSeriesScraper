@@ -182,22 +182,26 @@ def _columna_nueva(variables: pd.DataFrame, variable: str) -> str | None:
     return None
 
 
-def reanclar(variables: pd.DataFrame, parametros: dict, r2_minimo: float = R2_MINIMO) -> pd.DataFrame:
+def reanclar(variables: pd.DataFrame, parametros: dict, r2_minimo: float = R2_MINIMO,
+             sin_datos: str = "error") -> pd.DataFrame:
     """Lleva cada variable del Excel a la escala de la muestra congelada; en la muestra, usa la congelada."""
     ref = referencia(parametros).set_index("fecha")
     nuevo = variables.set_index("fecha")
     salida = pd.DataFrame(index=nuevo.index.union(ref.index))
     for variable in [v for v in TODAS if v in ref.columns]:
         columna = _columna_nueva(variables, variable)
-        if columna is None:
-            if variable in VARIABLES:
+        if columna is not None:
+            comun = pd.concat([nuevo[columna].rename("x"), ref[variable].rename("y")], axis=1).dropna()
+            comun = comun.drop(pd.to_datetime(EXCLUIR_DEL_AJUSTE.get(variable, ())), errors="ignore")
+        if columna is None or len(comun) < 24:
+            # Sin datos nuevos de la variable: queda la muestra del documento y los meses nuevos no salen.
+            if variable in VARIABLES and sin_datos == "error":
                 raise ValueError(f"Faltan los datos de {variable}")
-            salida[variable] = ref[variable].reindex(salida.index)   # sin términos nuevos: sólo la muestra
+            if variable in VARIABLES:
+                print(f"AVISO incertidumbre: sin datos nuevos de {variable}; el índice queda en su último mes "
+                      "completo", flush=True)
+            salida[variable] = ref[variable].reindex(salida.index)
             continue
-        comun = pd.concat([nuevo[columna].rename("x"), ref[variable].rename("y")], axis=1).dropna()
-        comun = comun.drop(pd.to_datetime(EXCLUIR_DEL_AJUSTE.get(variable, ())), errors="ignore")
-        if len(comun) < 24:
-            raise ValueError(f"{variable}: sólo {len(comun)} meses en común con la muestra congelada")
         pendiente, ordenada = np.polyfit(comun["x"], comun["y"], 1)
         residuo = comun["y"] - (ordenada + pendiente * comun["x"])
         r2 = 1 - residuo.var() / comun["y"].var()

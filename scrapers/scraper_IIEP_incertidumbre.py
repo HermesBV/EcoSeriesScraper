@@ -8,8 +8,10 @@ del documento con una recta ajustada en los meses en común, y el índice se cal
 parámetros congelados de ``semilla_IIEP_incertidumbre.json``. Así la historia es la del documento
 y los meses nuevos usan sus mismos pesos.
 
-Si una variable rehecha desde la fuente no se parece a la del documento (``R2_FUENTES``), la
-corrida se detiene con el nombre de la variable: los datos anteriores quedan publicados.
+Si una fuente no responde, sus meses nuevos no salen (con un AVISO) y el índice queda en su último
+mes completo; lo ya publicado no se borra. Si una variable rehecha desde la fuente no se parece a la
+del documento (``R2_FUENTES``), el scraper termina con error y el nombre de la variable, sin tocar lo
+publicado; el resto de la corrida sigue.
 Corre al final (``AL_FINAL`` de ``main.py``), después de los scrapers de los que lee.
 """
 
@@ -18,7 +20,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from scrapers import semilla_IIEP_incertidumbre as semilla
-from scrapers.scraper_IED import SOLO_FECHAS_DE_LA_FUENTE, guardar_datos_preservando_formato
+from scrapers.scraper_IED import guardar_datos_preservando_formato
 from tools.generar_codificacion import generar
 
 ARCHIVO_BD = Path(__file__).resolve().parents[1] / "BD.xlsx"
@@ -38,9 +40,9 @@ def procesar(variables=None) -> dict[str, object]:
             return {}
         variables = fuentes.variables()
     parametros = semilla.cargar_parametros()
-    reanclado = semilla.reanclar(variables, parametros, r2_minimo=R2_FUENTES)
+    reanclado = semilla.reanclar(variables, parametros, r2_minimo=R2_FUENTES, sin_datos="aviso")
     datos = semilla.calcular(reanclado, parametros)
-    datos.attrs[SOLO_FECHAS_DE_LA_FUENTE] = True
+    # Sin SOLO_FECHAS_DE_LA_FUENTE: un mes que hoy no sale (una fuente caída) no borra el ya publicado.
     guardar_datos_preservando_formato(ARCHIVO_BD, {semilla.HOJA: datos}, {semilla.HOJA: semilla.FRECUENCIA}, {semilla.HOJA})
     generar(semilla.filas_indice(datos))
     resumen = {

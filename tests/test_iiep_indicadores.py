@@ -270,6 +270,20 @@ class CargaTests(unittest.TestCase):
         historia = serie.set_index("fecha")[INDICE].loc[:"2026-04-01"]
         np.testing.assert_allclose(historia, parametros["publicado"]["principal"]["z"], atol=1e-9)
 
+    def test_una_fuente_caida_no_falla_ni_borra_lo_publicado(self) -> None:
+        parametros = _parametros()
+        referencia = incertidumbre.referencia(parametros)
+        mes = {"fecha": pd.Timestamp("2026-05-01"), **{v: 0.5 for v in incertidumbre.VARIABLES}}
+        completo = pd.concat([referencia, pd.DataFrame([mes])], ignore_index=True)
+        diario.procesar(completo)
+        sin_vix = completo.copy()
+        sin_vix["VIXCLS (Z)"] = np.nan   # la fuente no respondió y no hay copia anterior
+        resumen = diario.procesar(sin_vix)
+        self.assertEqual(resumen["reducida"], "2026-05")   # la reducida no usa el VIX
+        serie = pd.read_excel(self.bd, sheet_name=incertidumbre.HOJA)
+        serie["fecha"] = pd.to_datetime(serie["fecha"])
+        self.assertEqual(serie.dropna(subset=[INDICE])["fecha"].max(), pd.Timestamp("2026-05-01"))   # no se borró
+
     def test_sin_el_modulo_de_fuentes_no_falla(self) -> None:
         with mock.patch.dict(sys.modules, {"scrapers.iiep_incertidumbre_fuentes": None}):
             self.assertEqual(diario.procesar(), {})
