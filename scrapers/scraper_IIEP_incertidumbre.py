@@ -32,7 +32,7 @@ def procesar(variables=None) -> dict[str, object]:
     if variables is None:
         try:
             from scrapers import iiep_incertidumbre_fuentes as fuentes
-        except ModuleNotFoundError:
+        except ImportError:   # el módulo de fuentes todavía no está en esta rama
             print("IIEP incertidumbre: todavía no está el módulo de fuentes; queda lo publicado", flush=True)
             return {}
         variables = fuentes.variables()

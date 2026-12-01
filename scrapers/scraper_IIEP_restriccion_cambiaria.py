@@ -59,6 +59,12 @@ def leer_eventos(ruta: Path = EVENTOS) -> dict:
     for evento in eventos["acceso"]:
         if not 0 <= evento["A"] <= 100:
             raise ValueError(f"Puntaje de acceso fuera de 0–100: {evento}")
+    for evento in eventos["impuestos"]:
+        if evento["PAIS"] < 0 or evento["percepcion"] < 0:
+            raise ValueError(f"Alícuota negativa: {evento}")
+    provisorio = eventos.get("provisorio")
+    if provisorio and pd.Timestamp(provisorio["desde"]) > pd.Timestamp(eventos["revisado_hasta"]):
+        raise ValueError("provisorio.desde no puede ser posterior a revisado_hasta")
     return eventos
 
 

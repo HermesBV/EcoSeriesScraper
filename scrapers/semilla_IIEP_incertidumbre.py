@@ -13,13 +13,15 @@ desvíos de cada variable, coeficientes del primer componente, media y desvío d
 y las variables de esa muestra. Así la historia publicada es exactamente la del documento y
 cada mes nuevo se calcula con esos mismos pesos.
 
-Actualizar: Hermes agrega meses a su Excel (varias variables se arman a mano: Google Trends, la
-incertidumbre de inflación UC-SV, los índices de la UTDT y el MERVAL), lo pone en
-``semillas/iiep-incertidumbre/`` y corre ``python -m tools.semillas cargar semilla_IIEP_incertidumbre
---paso Hermes``. Cada variable del Excel es un z sobre toda su historia, así que al agregar meses
-cambia su escala: se la vuelve a llevar a la de la muestra con una recta ajustada en los meses en
-común, que es exacta si sólo cambió la normalización; si no ajusta, la carga se detiene. Sólo
-entran los meses con las quince variables.
+Actualizar: lo normal es la corrida diaria (``scraper_IIEP_incertidumbre.py``, con las variables
+rehechas desde sus fuentes). Como respaldo, el Excel actualizado de los autores se pone en
+``semillas/iiep-incertidumbre/`` y se carga con ``python -m tools.semillas cargar
+semilla_IIEP_incertidumbre --paso Hermes``. Cada variable del Excel es un z sobre toda su historia,
+así que al agregar meses cambia su escala: se la vuelve a llevar a la de la muestra con una recta
+ajustada en los meses en común. Es exacta para una variable simple; para las compuestas (EPU y
+Google Trends, promedios de varios z) es una aproximación muy buena, que empeora a medida que la
+historia crece (R² 0,9999 con un año más, 0,9998 con tres). Si no ajusta, la carga se detiene. Cada
+versión entra en los meses que tienen todas sus variables, nunca antes del comienzo de su muestra.
 
 Versiones publicadas: la principal (15 variables), la reducida (10 variables: sin VIX, EMBI,
 volatilidad del EMBI, EPU ni MERVAL; correlación 0,988 con la principal), la de Google Trends
@@ -46,8 +48,9 @@ FRECUENCIA = "M"
 ARCHIVO = "Variables Incertidumbre.xlsx"
 HOJA_ORIGEN = "Variables Procesadas"
 PARAMETROS = Path(__file__).with_suffix(".json")
-# Una recta peor que esto entre el Excel nuevo y la muestra congelada no es un cambio de escala.
-R2_MINIMO = 0.9999
+# Una recta peor que esto entre el Excel nuevo y la muestra congelada no es un cambio de escala (las
+# variables compuestas pierden algo de linealidad con cada año que se agrega a su historia).
+R2_MINIMO = 0.999
 # Un mes nuevo con una variable estandarizada más extrema que esto es casi seguro un error de carga.
 Z_MAXIMO = 10.0
 
@@ -122,7 +125,12 @@ def _leer_hoja(ruta: Path, hoja: str, columnas: list[str], obligatorias: bool) -
     salida = datos[["fecha", *presentes]].copy()
     for variable in presentes:
         salida[variable] = pd.to_numeric(salida[variable], errors="coerce")
-    return salida.drop_duplicates("fecha", keep="last")
+    salida = salida.drop_duplicates()
+    repetidos = salida.loc[salida["fecha"].duplicated(), "fecha"]
+    if len(repetidos):
+        raise ValueError(f"La hoja {hoja} tiene meses repetidos con valores distintos: "
+                         + ", ".join(f"{f:%Y-%m}" for f in repetidos.unique()))
+    return salida
 
 
 def leer_variables(ruta: Path) -> pd.DataFrame:
@@ -161,7 +169,8 @@ def referencia(parametros: dict) -> pd.DataFrame:
 
 
 def _columna_nueva(variables: pd.DataFrame, variable: str) -> str | None:
-    """La columna de ``variable`` en los datos nuevos: el mismo nombre, o el del término sin estandarizar."""
+    """La columna de ``variable`` en los datos nuevos: el mismo nombre, o sin «(Z) » (los términos de Google
+    Trends rehechos desde la fuente llegan sin estandarizar, como en las columnas crudas de «Mensual»)."""
     for nombre in (variable, variable.removeprefix("(Z) ")):
         if nombre in variables.columns:
             return nombre
@@ -205,7 +214,7 @@ def calcular(variables: pd.DataFrame, parametros: dict) -> pd.DataFrame:
             continue
         muestra = set(ref.loc[ref[columnas].notna().all(axis=1), "fecha"])
         estandar = (variables[columnas].to_numpy(dtype=float) - p["media"]) / p["desvio"]
-        completo = ~np.isnan(estandar).any(axis=1)
+        completo = ~np.isnan(estandar).any(axis=1) & (variables["fecha"] >= min(muestra)).to_numpy()
         nuevos = completo & ~variables["fecha"].isin(muestra).to_numpy()
         if nuevos.any() and np.abs(estandar[nuevos]).max() > Z_MAXIMO:
             fila, columna = np.argwhere(np.abs(estandar[nuevos]) > Z_MAXIMO)[0]
@@ -224,7 +233,7 @@ def calcular(variables: pd.DataFrame, parametros: dict) -> pd.DataFrame:
 
 
 def leer(ruta: Path) -> pd.DataFrame:
-    """Lo que publica la semilla: los dos índices y las contribuciones, con los parámetros congelados."""
+    """Lo que publica la semilla: los tres índices y las contribuciones, con los parámetros congelados."""
     parametros = cargar_parametros()
     return calcular(reanclar(leer_variables(ruta), parametros), parametros)
 
@@ -250,7 +259,7 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
          "Primer componente principal de doce búsquedas en Google en la Argentina (" +
          ", ".join(nombre for nombre, _ in VARIABLES_GT.values()) + "), cada una estandarizada; explica el 60,4 % de "
          "su varianza y tiene una correlación de 0,81 con el índice principal. No está en el documento: es una versión "
-         "del Excel de trabajo de los autores, con su propia muestra (2004-01 a 2025-12)."),
+         "del Excel de trabajo de los autores."),
     ]
     definiciones += [
         (f"incertidumbre-contribucion-{VARIABLES[v][1]}-m", columna_contribucion(v),
@@ -260,14 +269,18 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
         for v in principal
     ]
     filas = []
+    comun_gt = (" Primer componente principal de los doce términos estandarizados, con los pesos y la normalización "
+                "estimados en su muestra (2004-01 a 2025-12) y congelados para los meses nuevos.")
     for id_serie, columna, nombre, unidad, descripcion in definiciones:
         if columna not in datos.columns:
             continue
+        es_gt = id_serie == "incertidumbre-gt-z-m"
         valores = datos[["fecha", columna]].dropna()
         filas.append({
             "ID": id_serie, "Código fuente": CODIGO, "Nombre serie": nombre, "Variable": id_serie.removesuffix("-m"),
-            "Unidad": unidad, "Valoración": "No aplica", "Descripción": descripcion + comun, "Frecuencia": "M",
-            "Pestaña BD": HOJA, "Columna BD": columna, "Archivo origen": ARCHIVO, "Hoja origen": HOJA_ORIGEN,
+            "Unidad": unidad, "Valoración": "No aplica", "Descripción": descripcion + (comun_gt if es_gt else comun),
+            "Frecuencia": "M", "Pestaña BD": HOJA, "Columna BD": columna, "Archivo origen": ARCHIVO,
+            "Hoja origen": HOJA_GT if es_gt else HOJA_ORIGEN,
             "Origen": "Instituto Interdisciplinario de Economía Política (IIEP-UBA-CONICET)", "Fuente": DOCUMENTO,
             "Catálogo ID": "iiep-series-macro", "Dataset ID": "incertidumbre-multidimensional",
             "Título dataset": "Índice de incertidumbre multidimensional", "Tema dataset": "Incertidumbre",

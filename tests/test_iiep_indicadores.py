@@ -154,6 +154,24 @@ class IncertidumbreTests(unittest.TestCase):
         gt = calculado.set_index("fecha")[incertidumbre.COLUMNA_INDICE["gt"]].dropna()
         self.assertEqual((len(gt), gt.index.max()), (264, pd.Timestamp("2025-12-01")))
 
+    def test_nada_antes_del_comienzo_de_la_muestra(self) -> None:
+        previo = {"fecha": pd.Timestamp("2003-12-01"), **{v: 0.1 for v in incertidumbre.TODAS}}
+        nuevo = pd.concat([pd.DataFrame([previo]), self.referencia], ignore_index=True)
+        calculado = incertidumbre.calcular(incertidumbre.reanclar(nuevo, self.parametros), self.parametros)
+        self.assertEqual(calculado["fecha"].min(), pd.Timestamp("2004-01-01"))
+
+    def test_meses_repetidos_con_valores_distintos_frenan(self) -> None:
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "repetido.xlsx"
+            libro = Workbook()
+            libro.active.title = incertidumbre.HOJA_ORIGEN
+            libro.active.append(["Fecha", *incertidumbre.VARIABLES])
+            for valor in (1.0, 2.0):
+                libro.active.append([pd.Timestamp("2010-01-01").to_pydatetime(), *[valor] * len(incertidumbre.VARIABLES)])
+            libro.save(ruta)
+            with self.assertRaisesRegex(ValueError, "repetidos"):
+                incertidumbre.leer_variables(ruta)
+
     def test_un_mes_incompleto_no_entra(self) -> None:
         reanclado = incertidumbre.reanclar(self.con_mes_nuevo({"GT (Z)": np.nan}), self.parametros)
         self.assertEqual(len(incertidumbre.calcular(reanclado, self.parametros)), 268)

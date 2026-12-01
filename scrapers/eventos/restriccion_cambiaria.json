@@ -4,7 +4,7 @@
   "revision": "Comunicaciones «A» 8460 a 8516 (hasta el 30/11/2026) y resoluciones de ARCA: ninguna cambia la compra para atesoramiento ni sus impuestos desde la A 8226 y la RG 5672 (14/04/2025).",
   "provisorio": {
     "desde": "2026-09-01",
-    "motivo": "La historia hasta 2026-08 es la del documento. Septiembre a noviembre de 2026 los extendió el equipo de Series Macro sin cambios de regla: quedan provisorios hasta que los confirme el repositorio de los autores, que define con qué criterio cada Comunicación cambia el puntaje."
+    "motivo": "la historia hasta 2026-08 es la del documento; desde 2026-09 la extendió el equipo de Series Macro, sin cambios de regla, y queda provisoria hasta que la confirme el repositorio de los autores, que define con qué criterio cada Comunicación cambia el puntaje."
   },
   "acceso": [
     {
@@ -97,7 +97,7 @@
       "vigencia": "2006-01-01",
       "PAIS": 0,
       "percepcion": 0,
-      "cambio": "Sin recargo sobre la compra."
+      "cambio": "Sin recargo sobre la compra en la serie."
     },
     {
       "vigencia": "2014-01-27",
@@ -157,7 +157,7 @@
       "vigencia": "2025-04-14",
       "PAIS": 0,
       "percepcion": 0,
-      "cambio": "La percepción deja de aplicarse a estas compras (RG ARCA 5672)."
+      "cambio": "La percepción deja de aplicarse a estos compradores (RG ARCA 5672)."
     }
   ]
 }
