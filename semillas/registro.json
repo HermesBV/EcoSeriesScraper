@@ -64,16 +64,16 @@
     "desde": "1961-01-01",
     "hasta": "2022-01-01",
     "fechas": 62,
-    "nota": "También llena las hojas IIEP Inflacion brotes y IIEP Inflacion programas."
+    "nota": "También llena la hoja IIEP Inflacion brotes."
   },
   {
-    "codigo": "iiep-inflacion-cronica",
+    "codigo": "iiep-programas-estabilizacion",
     "archivo": "programas.csv",
     "sha256": "efa2a4eafba16b29c8e4a1abe142451e5a0e4922a0a6798b596ee31368d43e33",
     "cargada": "2026-12-01",
     "paso": "Hermes",
     "caso": "b",
-    "hoja": "IIEP Inflacion programas",
+    "hoja": "IIEP Programas estabilizacion",
     "columnas": [
       "Programa",
       "Resultado",
