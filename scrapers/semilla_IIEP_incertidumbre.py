@@ -168,7 +168,7 @@ def _columna_nueva(variables: pd.DataFrame, variable: str) -> str | None:
     return None
 
 
-def reanclar(variables: pd.DataFrame, parametros: dict) -> pd.DataFrame:
+def reanclar(variables: pd.DataFrame, parametros: dict, r2_minimo: float = R2_MINIMO) -> pd.DataFrame:
     """Lleva cada variable del Excel a la escala de la muestra congelada; en la muestra, usa la congelada."""
     ref = referencia(parametros).set_index("fecha")
     nuevo = variables.set_index("fecha")
@@ -186,7 +186,7 @@ def reanclar(variables: pd.DataFrame, parametros: dict) -> pd.DataFrame:
         pendiente, ordenada = np.polyfit(comun["x"], comun["y"], 1)
         residuo = comun["y"] - (ordenada + pendiente * comun["x"])
         r2 = 1 - residuo.var() / comun["y"].var()
-        if r2 < R2_MINIMO or pendiente <= 0:
+        if r2 < r2_minimo or pendiente <= 0:
             raise ValueError(f"{variable}: en los meses de la muestra no es la misma serie (R² {r2:.6f}); "
                              "revisar el Excel antes de cargarlo")
         salida[variable] = ordenada + pendiente * nuevo[columna].reindex(salida.index)

@@ -19,7 +19,8 @@ from tools import corrida
 
 # Los más pesados van al final y en su propio lote: si el proceso muere ahí (memoria,
 # tiempo), lo que corrió antes ya quedó escrito. El IED carga ocho libros y 500 hojas.
-AL_FINAL = ("scraper_IED",)
+# La incertidumbre del IIEP lee hojas de otros scrapers (INDEC, BCRA, Ámbito, FRED): va después de todos.
+AL_FINAL = ("scraper_IIEP_incertidumbre", "scraper_IED")
 HOJA_ESTADO = "Estado corrida"
 PAQUETES = ("numpy", "openpyxl", "pandas", "pypdf", "requests", "certifi", "tqdm", "xlrd")
 
