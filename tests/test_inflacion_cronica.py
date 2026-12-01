@@ -89,8 +89,18 @@ class CatalogoVersionadoTests(unittest.TestCase):
         self.assertIn("Ley N.º 306/1988", notas)
         self.assertIn("Equilibra", notas)
         self.assertIn("Anales de la LIX Reunión Anual de la AAEP, N.º 4771", self.datos["catalogo_brotes"])
-        self.assertIn("332 brotes en 125 países", self.datos["fuentes"]["brotes"])
-        self.assertEqual(self.datos["inferidos"], {"ancla": [16, 17, 35, 36]})
+        self.assertIn("cuenta 332 en 125 países", notas)   # anotación interna, no se publica
+        self.assertEqual(self.datos["inferidos"], {"ancla": [16, 17, 35, 36]})   # anotación interna
+        self.assertIn("no se publican", self.datos["_interno"])
+
+    def test_nada_de_lo_publico_lleva_marcas_internas(self) -> None:
+        anual = ic.brotes_por_anio(self.datos["brotes"])
+        datos_bm = bm.combinar({(i, 1970): 1.0 for i in bm.PAISES}, {i: range(1970, 1971) for i in bm.PAISES}, {})
+        publico = [ic.tabla_programas(self.datos), ic.tabla_brotes(self.datos), ic.filas_indice(anual),
+                   bm.filas_indice(datos_bm, "April 2025")]
+        texto = " ".join(" ".join(map(str, tabla.columns)) + " " + tabla.astype(str).to_string() for tabla in publico)
+        for marca in ("inferid", "parece", "†", "provisori", "confirmar", "332", "no documentada"):
+            self.assertNotIn(marca, texto, marca)
 
     def test_sin_clasificar_y_paises_traducidos(self) -> None:
         sin = sorted((b["pais"], b["fecha"]) for b in self.datos["brotes"] if b["cronica"] is None)
@@ -113,7 +123,7 @@ class CatalogoVersionadoTests(unittest.TestCase):
         programas, brotes = ic.tabla_programas(self.datos), ic.tabla_brotes(self.datos)
         self.assertEqual((len(programas), len(brotes)), (46, 286))
         self.assertTrue(programas["fecha"].is_unique and brotes["fecha"].is_unique)
-        self.assertEqual(sorted(programas.loc[programas["Ancla inferida"].eq("Sí"), "N.º"]), [16, 17, 35, 36])
+        self.assertNotIn("Ancla inferida", programas.columns)
         mes = programas[programas["Mes"].eq("1990-08")]
         self.assertEqual(list(mes["fecha"].dt.day), [1, 2])
         self.assertTrue((pd.to_datetime(brotes["Mes"]).dt.to_period("M") == brotes["fecha"].dt.to_period("M")).all())
@@ -353,7 +363,7 @@ class InflacionBancoMundialTests(unittest.TestCase):
         filas = bm.filas_indice(datos, "April 2025").set_index("Columna BD")
         self.assertEqual(len(filas), 13)
         self.assertIn("INDEC intervenido", filas.loc["Argentina", "Descripción"])
-        self.assertIn("pico de la hiperinflación en 1988", filas.loc["Nicaragua", "Descripción"])
+        self.assertIn("La CEPAL ubica el pico de la hiperinflación en 1988", filas.loc["Nicaragua", "Descripción"])
         self.assertIn("2014–2015", filas.loc["Argentina", "Descripción"])
         self.assertIn("April 2025", filas.loc["Bolivia", "Descripción"])
         self.assertTrue(filas["Institución"].eq("Banco Mundial").all())

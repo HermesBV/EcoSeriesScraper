@@ -308,11 +308,14 @@ def armar(excel: Path, programas: Path, esperados: dict[str, int] | None = None)
                 "Waldman (2025); versión de trabajo MPRA 123716 (2025). El mes de la duradera de Bolivia 1985: "
                 "Equilibra, Documento de Trabajo N.º 4 (2023), p. 14."),
             "brotes": (
-                "Planilla de los autores, con el criterio de Waldman (2024); el documento de 2024 cuenta 332 brotes en "
-                "125 países, así que parece otra versión del catálogo. País en castellano e ISO3 propios; región: "
+                "Planilla de los autores, con el criterio de Waldman (2024). País en castellano e ISO3 propios; región: "
                 "clasificación actual del Banco Mundial."),
         },
-        # Mismo texto que las notas del catálogo de la v2.
+        "_interno": (
+            "«notas» e «inferidos» son anotaciones de trabajo: no se publican (ni en la base, ni en el índice, ni en "
+            "SeriesMacro, ni en el JSON de build_data)."
+        ),
+        # Mismo texto que las notas del catálogo de la v2. Internas: ver «_interno».
         "notas": [
             ("Bolivia 1985 tiene dos programas. La duradera es la de septiembre, la Nueva Política Económica "
              "(Equilibra, Documento de Trabajo N.º 4, 2023, p. 14); la de febrero es un fracaso. El ancla se dedujo de "
@@ -326,6 +329,8 @@ def armar(excel: Path, programas: Path, esperados: dict[str, int] | None = None)
              "crónico si la inflación se quedó por encima del 20 %, con idas y vueltas, más de 24 meses."),
             ("Un brote se cuenta sólo cuando el país viene de inflación baja: los que ya tenían inflación alta (como "
              "Argentina en los ochenta) no suman brotes nuevos mientras no bajen del 20 % por 18 meses."),
+            ("La planilla tiene 286 brotes en 105 países (1961–2022); el documento de Waldman (2024) cuenta 332 en 125 "
+             "países hasta 2024, así que la planilla parece otra versión del catálogo."),
         ],
         "inferidos": {"ancla": sorted(ANCLA_INFERIDA)},
         "programas": leerProgramas(programas),
@@ -397,7 +402,6 @@ def tabla_programas(datos: dict) -> pd.DataFrame:
         "Programa": [p["nombre"] or "" for p in programas],
         "Resultado": [RESULTADOS[p["resultado"]] for p in programas],
         "Ancla": [ANCLAS.get(p["ancla"], "") for p in programas],
-        "Ancla inferida": ["Sí" if p["n"] in set(datos.get("inferidos", {}).get("ancla", [])) else "" for p in programas],
     })
 
 
@@ -429,8 +433,7 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
     comun = (
         " Un brote es el mes en que un país que venía con al menos 18 meses de inflación interanual menor a 20 % "
         "llega al 20 %; es crónico si la inflación se quedó por encima del 20 %, con idas y vueltas, más de 24 meses. "
-        "Se cuenta en el año en que empieza. Planilla de los autores, con el criterio de Waldman (2024); el documento "
-        "de 2024 cuenta 332 brotes en 125 países, así que parece otra versión del catálogo."
+        "Se cuenta en el año en que empieza. Planilla de los autores, con el criterio de Waldman (2024)."
     )
     definiciones = {
         "total": ("brotes-inflacion-alta-a", "Brotes de inflación alta que empiezan en el año, en el mundo",

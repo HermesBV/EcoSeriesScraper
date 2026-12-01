@@ -5,13 +5,15 @@
  "catalogo_brotes": "Waldman, J. (2024). «Chronic inflation and the costs of not addressing an upsurge in time». Anales de la LIX Reunión Anual de la AAEP, N.º 4771. https://aaep.org.ar/works/works2024/4771.pdf",
  "fuentes": {
   "programas": "Tabla 1 (programas, fecha y nombre), Tabla 2 (resultado) y nota 10 (ancla) de Palazzo, Rapetti y Waldman (2025); versión de trabajo MPRA 123716 (2025). El mes de la duradera de Bolivia 1985: Equilibra, Documento de Trabajo N.º 4 (2023), p. 14.",
-  "brotes": "Planilla de los autores, con el criterio de Waldman (2024); el documento de 2024 cuenta 332 brotes en 125 países, así que parece otra versión del catálogo. País en castellano e ISO3 propios; región: clasificación actual del Banco Mundial."
+  "brotes": "Planilla de los autores, con el criterio de Waldman (2024). País en castellano e ISO3 propios; región: clasificación actual del Banco Mundial."
  },
+ "_interno": "«notas» e «inferidos» son anotaciones de trabajo: no se publican (ni en la base, ni en el índice, ni en SeriesMacro, ni en el JSON de build_data).",
  "notas": [
   "Bolivia 1985 tiene dos programas. La duradera es la de septiembre, la Nueva Política Económica (Equilibra, Documento de Trabajo N.º 4, 2023, p. 14); la de febrero es un fracaso. El ancla se dedujo de la Tabla 7, que pide cuatro duraderas con otra ancla: otra para septiembre y cambiaria para febrero (inferida).",
   "Nicaragua 1988 tiene dos programas, los dos fracasos. El paper cuenta uno de ellos con otra ancla sin dar el mes; se asigna al de febrero, el de la Ley N.º 306/1988 de conversión monetaria (Tabla A.1), y cambiaria al de junio (inferida).",
   "«Crónica» no significa lo mismo en las dos tablas: en el paper, un país tiene inflación crónica si su inflación interanual promedió más de 20 % en los dos años previos; en la planilla de brotes, un brote es crónico si la inflación se quedó por encima del 20 %, con idas y vueltas, más de 24 meses.",
-  "Un brote se cuenta sólo cuando el país viene de inflación baja: los que ya tenían inflación alta (como Argentina en los ochenta) no suman brotes nuevos mientras no bajen del 20 % por 18 meses."
+  "Un brote se cuenta sólo cuando el país viene de inflación baja: los que ya tenían inflación alta (como Argentina en los ochenta) no suman brotes nuevos mientras no bajen del 20 % por 18 meses.",
+  "La planilla tiene 286 brotes en 105 países (1961–2022); el documento de Waldman (2024) cuenta 332 en 125 países hasta 2024, así que la planilla parece otra versión del catálogo."
  ],
  "inferidos": {
   "ancla": [

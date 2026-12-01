@@ -56,9 +56,9 @@ CIFRAS: int = 7   # cifras significativas: HKO viene en float32 y sin esto publi
 # Advertencias que se publican con la serie del país (y que muestra SeriesMacro).
 NOTAS: dict[str, str] = {
     "ARG": ("Argentina 2007–2013: IPC oficial del INDEC intervenido, que subestima la inflación. 2014–2015: Ha, Kose "
-            "y Ohnsorge traen valores de otra fuente, no documentada."),
-    "NIC": ("Nicaragua 1985–1991: la serie del FMI (vía Ha, Kose y Ohnsorge) parece corrida un año; la CEPAL ubica el "
-            "pico de la hiperinflación en 1988 (≈14.450 %) y no en 1987, y da ≈2.945 % para 1991."),
+            "y Ohnsorge usan otra fuente."),
+    "NIC": ("Nicaragua 1985–1991: valores del FMI (vía Ha, Kose y Ohnsorge). La CEPAL ubica el pico de la "
+            "hiperinflación en 1988 (≈14.450 %) y da ≈2.945 % para 1991."),
 }
 
 
