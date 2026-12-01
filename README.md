@@ -22,6 +22,8 @@ scrapers/scraper_IIEP_restriccion_cambiaria.py
 scrapers/semilla_IIEP_incertidumbre.py
 scrapers/iiep_incertidumbre_fuentes.py
 scrapers/scraper_IIEP_actividad_provincial.py
+scrapers/semilla_IIEP_inflacion_cronica.py
+scrapers/scraper_BM_inflacion_anual.py
 scrapers/scraper_INDEC_emae.py
 scrapers/scraper_INDEC_sipm.py
 scrapers/scraper_INDEC_isac.py
@@ -108,6 +110,12 @@ El inventario publica `ITCRB Estados Unidos (mensual)` como serie adicional, con
 ## Actividad Provincial
 
 `scraper_IIEP_actividad_provincial.py` (código `iiep-actividad-provincial`) publica el índice mensual de actividad de las 24 provincias (Buenos Aires partida en Partidos del GBA y Resto) y su agregado nacional, desde 2022: el EMAE por letra del INDEC desestacionalizado con X-13ARIMA-SEATS, ponderado por el VAB de 2004 y por el empleo asalariado registrado privado de cada jurisdicción en 2022 (OEDE/SIPA), sin administración pública. Corre justo después del EMAE (`DESPUES_DE` en `main.py`) y recalcula toda la serie cada mes. X-13 es el binario del Census (build 61): `tools/x13.py` lo toma de `X13_BINARIO` o de `~/.local/share/seriesm/x13/` y, si falta, lo baja y verifica su sha256; sin binario el scraper falla sin tocar la hoja. Detalle y validación en `docs/metodo_actividad_provincial_IIEP.md`.
+
+## Inflaciones crónicas y programas de estabilización (IIEP)
+
+`semilla_IIEP_inflacion_cronica.py` carga los dos catálogos de Palazzo, Rapetti y Waldman (2025), «Stabilization programs in chronic-inflation countries: evidence from Latin America» (*Oxford Development Studies*): los 46 programas de estabilización de 13 países de América Latina (1970–2020) con su resultado y su ancla, y los 286 brotes de inflación alta en 105 países (1961–2022) de la planilla de los autores, que sigue el criterio de Waldman (2024). No son series: van a las hojas `IIEP Inflacion programas` e `IIEP Inflacion brotes`, que muestra SeriesMacro. Al índice entran los brotes que empiezan cada año (total, crónicos y no crónicos). El catálogo validado se versiona en `scrapers/eventos/inflacion_cronica.json`; se recarga cuando los autores lo revisan (`armar` y `cargar`, ver el módulo).
+
+`scraper_BM_inflacion_anual.py` baja la inflación anual del IPC de esos 13 países, que la página usa de fondo: Ha, Kose y Ohnsorge (Banco Mundial) desde 1970 y el WDI sólo para los años que esa base no cubre, con la fuente de cada año.
 
 ## Otras fuentes
 
