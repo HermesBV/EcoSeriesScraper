@@ -85,6 +85,7 @@ MODULOS = (
     "mercados_internacional",
     "iiep_indicadores",
     "actividad_provincial",
+    "inflacion_cronica",
 )
 _REGLAS: tuple | None = None
 
