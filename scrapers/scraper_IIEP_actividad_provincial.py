@@ -48,6 +48,15 @@ INICIO = pd.Timestamp("2022-01-01")
 UNIDAD = "Índice (EMAE 2004=100, ponderado por empleo provincial)"
 LETRAS = tuple("ABCDEFGHIJKMNO")
 NACIONAL = "Nacional (agregado)"
+# Cifras significativas con que entra a X-13 cada valor del EMAE por letra. automdl (modelo ARIMA y
+# outliers) está en el filo en algunas letras (hoy, A): cambia de camino con los últimos dígitos del
+# insumo. Leído de BD.xlsx (v1) o de SQLite (v2) el mismo EMAE difiere en ~1e-14 y, sin redondear,
+# las dos versiones publicaban números distintos (hasta 8,8e-5). Redondeado a 10 cifras, v1 y v2 le
+# dan a X-13 exactamente el mismo insumo; la pérdida es ≤ 5e-10 relativa. Con el EMAE del 20/11/2026
+# las 14 letras reproducen la SA del Excel original a ≤ 3e-9 relativo (el índice, a ≤ 1,1e-9). No
+# estabiliza para siempre: con cada EMAE nuevo el modelo de alguna letra puede cambiar (revisión
+# normal de una SA); conviene mirar los .mdl. Igual en v1 y v2: no cambiar uno solo.
+CIFRAS_INSUMO_X13 = 10
 
 # VAB a precios básicos de 2004, millones de pesos de 2004 (INDEC sh_VBP_VAB_09_26.xls, Cuadro 3,
 # fila de cada letra, columna 2004 «Total»). TOTAL es el VAB total (fila 6).
@@ -147,10 +156,15 @@ def leer_emae(hoja: pd.DataFrame) -> pd.DataFrame:
     return datos
 
 
+def insumo_x13(original: pd.DataFrame) -> pd.DataFrame:
+    """EMAE por letra redondeado a ``CIFRAS_INSUMO_X13`` cifras significativas (lo que recibe X-13)."""
+    return original.apply(lambda columna: columna.map(lambda valor: float(f"{valor:.{CIFRAS_INSUMO_X13}g}")))
+
+
 def desestacionalizar(original: pd.DataFrame) -> pd.DataFrame:
-    """X-13 por letra (hasta 4 a la vez). Falla con un error claro si no hay binario."""
+    """X-13 por letra sobre el insumo redondeado (hasta 4 a la vez). Falla claro si no hay binario."""
     from tools import x13
-    return x13.desestacionalizar_columnas(original)
+    return x13.desestacionalizar_columnas(insumo_x13(original))
 
 
 def _slug(texto: str) -> str:

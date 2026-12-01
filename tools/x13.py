@@ -118,13 +118,28 @@ def instalar(destino: Path | None = None, url: str = URL_TARBALL) -> Path:
         binario = miembro.read()
     if _sha256(binario) != SHA256_BINARIO:
         raise X13NoDisponible("el binario X-13 del tarball no tiene el sha256 esperado")
-    destino.mkdir(parents=True, exist_ok=True)
     ruta = destino / NOMBRE_BINARIO
-    temporal = ruta.with_suffix(".descarga")
-    temporal.write_bytes(binario)
-    temporal.chmod(0o755)
-    temporal.replace(ruta)
+    escribir_ejecutable(binario, ruta)
     return ruta
+
+
+def escribir_ejecutable(contenido: bytes, ruta: Path) -> None:
+    """Deja ``contenido`` en ``ruta`` con permiso de ejecución, sin estados a medias.
+
+    Escribe en un temporal de nombre único en la misma carpeta (dos instalaciones a la vez no se
+    pisan) y lo renombra; si falla la escritura, el chmod o el renombre, borra el temporal.
+    """
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, nombre = tempfile.mkstemp(prefix=f".{ruta.name}.", suffix=".tmp", dir=ruta.parent)
+    temporal = Path(nombre)
+    try:
+        with os.fdopen(descriptor, "wb") as archivo:
+            archivo.write(contenido)
+        temporal.chmod(0o755)
+        temporal.replace(ruta)
+    except BaseException:
+        temporal.unlink(missing_ok=True)
+        raise
 
 
 def binario(descargar: bool = True) -> Path:

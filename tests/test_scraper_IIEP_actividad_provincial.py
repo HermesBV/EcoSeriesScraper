@@ -8,9 +8,12 @@ para la corrida real con X-13, que se saltea si no hay binario.
 """
 
 import os
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import numpy as np
 import pandas as pd
 
 from scrapers import scraper_IIEP_actividad_provincial as scraper
@@ -131,7 +134,6 @@ class X13Tests(unittest.TestCase):
 
     def test_datevalue_como_seasonal(self):
         from tools import x13
-        import tempfile
         serie = pd.Series([1 / 3, 100.0], index=pd.period_range("2004-01", periods=2, freq="M"))
         with tempfile.TemporaryDirectory() as carpeta:
             archivo = Path(carpeta) / "x.dta"
@@ -145,13 +147,85 @@ class X13Tests(unittest.TestCase):
             x13.a_periodo_mensual(serie)
 
 
+    def test_instalacion_fallida_no_deja_temporales(self):
+        from tools import x13
+        for falla in ("chmod", "replace"):
+            with self.subTest(falla=falla), tempfile.TemporaryDirectory() as carpeta:
+                ruta = Path(carpeta) / x13.NOMBRE_BINARIO
+                with mock.patch.object(Path, falla, side_effect=OSError("disco lleno")):
+                    with self.assertRaises(OSError):
+                        x13.escribir_ejecutable(b"binario", ruta)
+                self.assertEqual(list(Path(carpeta).iterdir()), [])
+
+    def test_instalacion_usa_un_temporal_unico_y_deja_solo_el_ejecutable(self):
+        from tools import x13
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / x13.NOMBRE_BINARIO
+            # Un temporal ajeno (otra instalación en curso, o el nombre fijo de antes) no se pisa.
+            ajeno = Path(carpeta) / f"{x13.NOMBRE_BINARIO}.descarga"
+            ajeno.write_bytes(b"otra")
+            x13.escribir_ejecutable(b"binario", ruta)
+            self.assertEqual(ruta.read_bytes(), b"binario")
+            self.assertTrue(os.access(ruta, os.X_OK))
+            self.assertEqual(ajeno.read_bytes(), b"otra")
+            self.assertEqual(sorted(p.name for p in Path(carpeta).iterdir()), sorted([ruta.name, ajeno.name]))
+
+
+class InsumoX13Tests(unittest.TestCase):
+    """v1 lee el EMAE de BD.xlsx y v2 de SQLite: difieren en ~1e-14 y X-13 tiene que ver lo mismo."""
+
+    def test_insumos_que_difieren_en_1e13_dan_la_misma_entrada_a_x13(self):
+        from tools import x13
+        original = leer("emae_letras.csv")
+        signos = np.where(np.arange(original.size).reshape(original.shape) % 2 == 0, 1.0, -1.0)
+        perturbado = original + 1e-13 * signos
+        ultimo_bit = original.apply(lambda c: pd.Series(np.nextafter(c.to_numpy(), np.inf), index=c.index))
+        self.assertGreater(float((perturbado - original).abs().max().max()), 5e-14)
+        esperado = scraper.insumo_x13(original)
+        for otro in (perturbado, ultimo_bit):
+            insumo = scraper.insumo_x13(otro)
+            pd.testing.assert_frame_equal(insumo, esperado, check_exact=True)
+            with tempfile.TemporaryDirectory() as carpeta:
+                for letra in scraper.LETRAS:
+                    a, b = Path(carpeta) / "a.dta", Path(carpeta) / "b.dta"
+                    x13.escribir_datevalue(x13.a_periodo_mensual(insumo[letra]), a)
+                    x13.escribir_datevalue(x13.a_periodo_mensual(esperado[letra]), b)
+                    self.assertEqual(a.read_bytes(), b.read_bytes(), letra)
+
+    def test_el_redondeo_pierde_a_lo_sumo_5e10_relativo(self):
+        original = leer("emae_letras.csv")
+        relativa = ((scraper.insumo_x13(original) - original) / original).abs().max().max()
+        self.assertEqual(scraper.CIFRAS_INSUMO_X13, 10)
+        self.assertLessEqual(float(relativa), 5e-10)
+
+
+class ProcesarTests(unittest.TestCase):
+    def test_sin_x13_falla_y_no_escribe_nada(self):
+        from tools import x13
+        original = leer("emae_letras.csv")
+        hoja = original.rename(columns=lambda letra: f"{letra} - Sección {letra}").reset_index()
+        with tempfile.TemporaryDirectory() as carpeta, \
+                mock.patch.dict(os.environ, {x13.VARIABLE_ENTORNO: "/no/existe/x13as_html"}), \
+                mock.patch.object(scraper, "ARCHIVO_BD", Path(carpeta) / "BD.xlsx"), \
+                mock.patch.object(scraper.lote, "leer_hoja", return_value=hoja), \
+                mock.patch.object(scraper, "guardar_datos_preservando_formato") as guardar, \
+                mock.patch.object(scraper, "generar") as generar:
+            with self.assertRaises(x13.X13NoDisponible):
+                scraper.procesar()
+            guardar.assert_not_called()
+            generar.assert_not_called()
+            self.assertEqual(list(Path(carpeta).iterdir()), [])
+
+
 @unittest.skipUnless(x13_disponible(), "sin binario X-13 (X13_BINARIO o la caché)")
 class CorridaRealTests(unittest.TestCase):
     def test_x13_sobre_el_emae_vigente_reproduce_el_excel(self):
+        # EMAE del .xls del INDEC a precisión completa; ``desestacionalizar`` lo redondea a
+        # CIFRAS_INSUMO_X13 cifras. Así las 14 letras toman el camino de la corrida del Excel: el
+        # máximo es 1,0e-9 (Tierra del Fuego). Sin el redondeo la A tomaba otros outliers (8,8e-5).
         original = leer("emae_letras.csv")
         calculado = scraper.calcular_indice(scraper.desestacionalizar(original))
-        # La letra A se aparta por el binario (Windows contra Linux): 8,8e-5 relativo como máximo.
-        self.assertLess(diferencia_relativa(calculado, excel("indice_excel.csv", "fecha")), 1e-4)
+        self.assertLessEqual(diferencia_relativa(calculado, excel("indice_excel.csv", "fecha")), 1e-6)
 
 
 if __name__ == "__main__":
