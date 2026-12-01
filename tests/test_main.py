@@ -10,7 +10,8 @@ class MainTests(unittest.TestCase):
     def test_el_ied_corre_ultimo_y_en_su_propio_lote(self) -> None:
         modulos = main.descubrir_scrapers()
         self.assertEqual(modulos[-1], "scraper_IED")
-        self.assertEqual(sorted(modulos[:-1]), modulos[:-1])
+        self.assertEqual(modulos[-2], "scraper_IIEP_incertidumbre")   # lee hojas de los demás
+        self.assertEqual(sorted(modulos[:-2]), modulos[:-2])
         grupos = main.agrupar(modulos, 10)
         self.assertEqual(grupos[-1], ["scraper_IED"])
         self.assertTrue(all(len(grupo) <= 10 for grupo in grupos))

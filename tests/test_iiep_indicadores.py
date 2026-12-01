@@ -18,6 +18,7 @@ import pandas as pd
 from openpyxl import Workbook
 
 from scrapers import scraper_IIEP_restriccion_cambiaria as restriccion
+from scrapers import scraper_IIEP_incertidumbre as diario
 from scrapers import semilla_IIEP_incertidumbre as incertidumbre
 from tools import generar_codificacion, semillas
 
@@ -189,6 +190,7 @@ class CargaTests(unittest.TestCase):
             mock.patch.object(semillas, "REGISTRO", raiz / "semillas" / "registro.json"),
             mock.patch.object(semillas, "ARCHIVO_BD", self.bd),
             mock.patch.object(restriccion, "ARCHIVO_BD", self.bd),
+            mock.patch.object(diario, "ARCHIVO_BD", self.bd),
         ]
         for parche in self.parches:
             parche.start()
@@ -234,6 +236,25 @@ class CargaTests(unittest.TestCase):
         indice = self.indice()
         self.assertEqual(len(indice), 18)
         self.assertTrue((indice["Clasificación"] != "fuente").all())
+
+
+    def test_el_scraper_diario_mantiene_la_historia_y_suma_el_mes_nuevo(self) -> None:
+        parametros = _parametros()
+        referencia = incertidumbre.referencia(parametros)
+        mes = {"fecha": pd.Timestamp("2026-05-01"), **{v: 0.5 for v in incertidumbre.VARIABLES}}
+        nuevo = pd.concat([referencia, pd.DataFrame([mes])], ignore_index=True)
+        for variable in incertidumbre.TODAS:   # como si vinieran de la fuente: otra escala
+            nuevo[variable] = 2.0 * nuevo[variable] + 1.0
+        resumen = diario.procesar(nuevo)
+        self.assertEqual(resumen["principal"], "2026-05")
+        serie = pd.read_excel(self.bd, sheet_name=incertidumbre.HOJA)
+        serie["fecha"] = pd.to_datetime(serie["fecha"])
+        historia = serie.set_index("fecha")[INDICE].loc[:"2026-04-01"]
+        np.testing.assert_allclose(historia, parametros["publicado"]["principal"]["z"], atol=1e-9)
+
+    def test_sin_el_modulo_de_fuentes_no_falla(self) -> None:
+        with mock.patch.dict(sys.modules, {"scrapers.iiep_incertidumbre_fuentes": None}):
+            self.assertEqual(diario.procesar(), {})
 
 
 if __name__ == "__main__":
