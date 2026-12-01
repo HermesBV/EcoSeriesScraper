@@ -51,6 +51,11 @@ PARAMETROS = Path(__file__).with_suffix(".json")
 # Una recta peor que esto entre el Excel nuevo y la muestra congelada no es un cambio de escala (las
 # variables compuestas pierden algo de linealidad con cada año que se agrega a su historia).
 R2_MINIMO = 0.999
+# Meses de la muestra del documento que no sirven para ajustar la recta de una variable: en el Excel de los
+# autores, las filas de 2026 de la hoja «Mensual» están corridas de columna y el EPU (Z) de 2026-01 a 2026-04
+# es otra cosa (6,6 a 6,9 contra −0,11 en 2025-12). El documento los usó así y la historia publicada los
+# conserva; sólo se los saca del ajuste, para que el EPU rehecho desde la fuente calce en los demás meses.
+EXCLUIR_DEL_AJUSTE = {"EPU (Z)": ("2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01")}
 # Un mes nuevo con una variable estandarizada más extrema que esto es casi seguro un error de carga.
 Z_MAXIMO = 10.0
 
@@ -190,6 +195,7 @@ def reanclar(variables: pd.DataFrame, parametros: dict, r2_minimo: float = R2_MI
             salida[variable] = ref[variable].reindex(salida.index)   # sin términos nuevos: sólo la muestra
             continue
         comun = pd.concat([nuevo[columna].rename("x"), ref[variable].rename("y")], axis=1).dropna()
+        comun = comun.drop(pd.to_datetime(EXCLUIR_DEL_AJUSTE.get(variable, ())), errors="ignore")
         if len(comun) < 24:
             raise ValueError(f"{variable}: sólo {len(comun)} meses en común con la muestra congelada")
         pendiente, ordenada = np.polyfit(comun["x"], comun["y"], 1)

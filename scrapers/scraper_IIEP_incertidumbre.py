@@ -30,8 +30,9 @@ R2_FUENTES = 0.98
 
 def procesar(variables=None) -> dict[str, object]:
     if variables is None:
+        import importlib
         try:
-            from scrapers import iiep_incertidumbre_fuentes as fuentes
+            fuentes = importlib.import_module("scrapers.iiep_incertidumbre_fuentes")
         except ImportError:   # el módulo de fuentes todavía no está en esta rama
             print("IIEP incertidumbre: todavía no está el módulo de fuentes; queda lo publicado", flush=True)
             return {}
