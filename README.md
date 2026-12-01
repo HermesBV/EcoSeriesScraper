@@ -18,6 +18,8 @@ scrapers/scraper_BCRA_cotizaciones.py
 scrapers/scraper_BCRA_irfcl.py
 scrapers/scraper_IIEP_tipo_cambio_real.py
 scrapers/scraper_IIEP_reservas_internacionales.py
+scrapers/scraper_IIEP_restriccion_cambiaria.py
+scrapers/semilla_IIEP_incertidumbre.py
 scrapers/scraper_INDEC_emae.py
 scrapers/scraper_INDEC_sipm.py
 scrapers/scraper_INDEC_isac.py
@@ -92,6 +94,12 @@ El inventario publica `ITCRB Estados Unidos (mensual)` como serie adicional, con
 `scraper_BCRA_irfcl.py` incorpora la planilla de Reservas Internacionales y Liquidez en Moneda Extranjera (IRFCL) del BCRA: activos de reserva y su composición, drenajes predeterminados de la Sección II (con las bandas de vencimiento de II.2) y las tres partidas de custodia que el BCRA declara en las notas del país. Las partidas numéricas provienen del dataset IRFCL del FMI, donde el BCRA declara la misma planilla con su historia revisada; las notas sólo existen en los PDF del BCRA. `scraper_BCRA_cotizaciones.py` incorpora el tipo de pase y la cotización diaria del yuan.
 
 `scraper_IIEP_reservas_internacionales.py` publica la base del DT-IIEP N° 126 (Impávido, Monteforte y Romero): reservas brutas, custodia, propias, prestadas, netas, netas según planilla, RIN-EFF, líquidas y propias líquidas. El pasado es la base entregada por los autores; los meses siguientes se calculan con su método. RIN-EFF no tiene fuente pública y queda fija. Detalle y validación en `docs/metodo_reservas_IIEP.md`.
+
+## Indicadores de «Dollars Left Untouched» (IIEP, AAEP 2026)
+
+`scraper_IIEP_restriccion_cambiaria.py` publica el índice de restricción a la compra de dólares para atesoramiento de personas humanas (R, de 0 a 100) y sus componentes: el puntaje de acceso A, que califica las reglas del BCRA, y el recargo impositivo T (impuesto PAIS más percepciones). Se calcula por código desde `scrapers/eventos/restriccion_cambiaria.json`, que se edita cuando el BCRA o ARCA cambian una regla.
+
+`semilla_IIEP_incertidumbre.py` publica el índice de incertidumbre multidimensional (primer componente principal de quince variables, en desvíos estándar), su versión reducida de diez variables y la contribución de cada variable. Es una semilla (`docs/semillas.md`, caso b) con los parámetros del documento congelados; los meses nuevos los agrega Hermes recargando su Excel actualizado.
 
 ## Otras fuentes
 

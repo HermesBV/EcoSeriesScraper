@@ -83,6 +83,7 @@ MODULOS = (
     "moneda_sistema_financiero",
     "moneda_depositos_tasas",
     "mercados_internacional",
+    "iiep_indicadores",
 )
 _REGLAS: tuple | None = None
 

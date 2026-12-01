@@ -16,6 +16,38 @@
     "nota": "Cargada antes del registro (commit 7e1cd8d), con la hoja «Mes», columna «Importación (implícito)», reescalada en 1997-01 al ITCRB EEUU del BCRA. El archivo está en la PC de Hermes; el sha256 se completa con `python -m tools.semillas registrar` cuando esté en semillas/iiep/."
   },
   {
+    "codigo": "iiep-incertidumbre",
+    "archivo": "Variables Incertidumbre.xlsx",
+    "sha256": "b2d6aaab88e62bf8d136c8d0fe82bbede7dae52abc9f2af8cf81d1ed358b3a01",
+    "cargada": "2026-11-30",
+    "paso": "Hermes",
+    "caso": "b",
+    "hoja": "IIEP Incertidumbre M",
+    "columnas": [
+      "Índice de incertidumbre (z)",
+      "Contribución: Inflación mensual",
+      "Contribución: Incertidumbre inflacionaria",
+      "Contribución: Confianza del consumidor (UTDT, signo invertido)",
+      "Contribución: Confianza en el gobierno (UTDT, signo invertido)",
+      "Contribución: Volatilidad del tipo de cambio A3500",
+      "Contribución: Volatilidad del dólar blue",
+      "Contribución: Brecha cambiaria",
+      "Contribución: Volatilidad de la BAIBAR",
+      "Contribución: Volatilidad de la BADLAR",
+      "Contribución: Volatilidad del MERVAL (Garman-Klass)",
+      "Contribución: Riesgo país (EMBI)",
+      "Contribución: Volatilidad del riesgo país",
+      "Contribución: VIX",
+      "Contribución: Incertidumbre de política económica (EPU)",
+      "Contribución: Búsquedas en Google (Google Trends)",
+      "Índice de incertidumbre, versión reducida (z)"
+    ],
+    "desde": "2004-01-01",
+    "hasta": "2026-04-01",
+    "fechas": 268,
+    "nota": "Excel de los autores de «Dollars Left Untouched» (hoja «Variables Procesadas»). Se recarga cada mes: Google Trends, la incertidumbre de inflación UC-SV, los índices de la UTDT y el MERVAL se completan a mano."
+  },
+  {
     "codigo": "iiep-rin",
     "archivo": "Reservas_internacionales_Argentina_agosto_2026.csv",
     "sha256": null,

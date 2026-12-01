@@ -33,6 +33,8 @@ Ejemplos: el TCR bilateral con Estados Unidos del IIEP (antes de 1997) y las res
 
 ## Caso b: una serie sólo histórica, sin fuente que se actualice
 
+Ejemplo: el índice de incertidumbre del IIEP (`scrapers/semilla_IIEP_incertidumbre.py`), que además se recarga cada vez que su autor agrega meses al Excel: los parámetros de la estimación quedan congelados en un JSON versionado al lado del módulo, así la historia no cambia.
+
 1. Poner el archivo en `semillas/<código fuente>/`.
 2. Escribir `scrapers/semilla_<FUENTE>.py` con `CODIGO`, `HOJA`, `FRECUENCIA`, `ARCHIVO`, `leer(ruta)` (devuelve
    `fecha` y una columna por serie) y `filas_indice(datos)` (las filas de `Codificacion`, como cualquier scraper).

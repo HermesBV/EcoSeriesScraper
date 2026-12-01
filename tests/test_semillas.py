@@ -160,8 +160,12 @@ class SoloHistoricaTests(BaseTemporal):
 
     def test_recargar_reemplaza_su_registro(self) -> None:
         semillas.cargar("semilla_prueba", paso="Hermes")
+        registro = semillas.leer_registro()
+        registro[0]["nota"] = "se completa a mano"
+        semillas.REGISTRO.write_text(json.dumps(registro), encoding="utf-8")
         semillas.cargar("semilla_prueba", paso="Hermes")
         self.assertEqual(len(semillas.leer_registro()), 1)
+        self.assertEqual(semillas.leer_registro()[0]["nota"], "se completa a mano")
 
 
 class RegistroVersionadoTests(unittest.TestCase):

@@ -57,8 +57,12 @@ def leer_registro(registro: Path | None = None) -> list[dict]:
 def registrar(entrada: dict, registro: Path | None = None) -> None:
     """Agrega o reemplaza (por código fuente y archivo) la entrada de una semilla."""
     registro = registro or REGISTRO
-    entradas = [e for e in leer_registro(registro)
-                if (e.get("codigo"), e.get("archivo")) != (entrada["codigo"], entrada["archivo"])]
+    clave = (entrada["codigo"], entrada["archivo"])
+    previas = leer_registro(registro)
+    anterior = next((e for e in previas if (e.get("codigo"), e.get("archivo")) == clave), {})
+    if anterior.get("nota") and not entrada.get("nota"):
+        entrada = {**entrada, "nota": anterior["nota"]}   # una recarga no borra lo que se anotó a mano
+    entradas = [e for e in previas if (e.get("codigo"), e.get("archivo")) != clave]
     entradas.append(entrada)
     entradas.sort(key=lambda e: (e["codigo"], e["archivo"]))
     registro.parent.mkdir(parents=True, exist_ok=True)
