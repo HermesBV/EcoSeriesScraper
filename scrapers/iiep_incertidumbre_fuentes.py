@@ -117,13 +117,25 @@ def _bajar(url: str, nombre: str, refrescar: bool = True, *, params: dict | None
             with temporal.open("wb") as archivo:
                 for bloque in respuesta.iter_content(1 << 16):
                     archivo.write(bloque)
+        _verificarFormato(temporal, nombre)
         temporal.replace(destino)
-    except (OSError, requests.RequestException) as error:
+    except (OSError, ValueError, requests.RequestException) as error:
         temporal.unlink(missing_ok=True)
         if not destino.is_file():
             raise
         print(f"AVISO incertidumbre: falló la descarga de {nombre} ({error}); se reutiliza la copia anterior")
     return destino
+
+
+_FIRMAS = {".xls": (b"\xd0\xcf\x11\xe0",), ".xlsx": (b"PK",), ".json": (b"[", b"{"), ".csv": (b"observation_date",)}
+
+
+def _verificarFormato(ruta: Path, nombre: str) -> None:
+    """Rechaza una descarga que no tiene la forma esperada (p. ej. una página de error con HTTP 200),
+    para no pisar una copia buena."""
+    firmas = _FIRMAS.get(Path(nombre).suffix.lower())
+    if firmas and not ruta.read_bytes()[:64].lstrip().startswith(firmas):
+        raise ValueError(f"la descarga de {nombre} no tiene el formato esperado")
 
 
 def _numeroAr(texto: object) -> float:
@@ -321,6 +333,8 @@ def _enlace(pagina: str, patron: str) -> Callable[[], str]:
 
 def _bajarEnlazado(buscar: Callable[[], str], nombre: str, refrescar: bool) -> Path:
     """Como ``_bajar``, pero la URL sale de una página; si la página falla, se reusa la copia."""
+    if not refrescar and (CARPETA / nombre).is_file():
+        return CARPETA / nombre
     try:
         url = buscar()
     except (requests.RequestException, ValueError) as error:
@@ -430,13 +444,16 @@ def leerCsvTrends(texto: str) -> pd.Series:
     for fila in filas[inicio + 1:]:
         if len(fila) >= 2 and fila[0].strip():
             fechas.append(pd.Timestamp(fila[0].strip()[:10]).to_period("M").to_timestamp())
-            valores.append(VALOR_MENOR_A_1 if fila[1].strip() == "<1" else float(fila[1].strip() or 0))
-    return pd.Series(valores, index=pd.DatetimeIndex(fechas, name="fecha"), name=termino, dtype=float)
+            celda = fila[1].strip()
+            valores.append(VALOR_MENOR_A_1 if celda == "<1" else (float(celda) if celda else np.nan))
+    serie = pd.Series(valores, index=pd.DatetimeIndex(fechas, name="fecha"), name=termino, dtype=float)
+    return serie[serie.index < pd.Timestamp(dt.date.today().replace(day=1))]  # el CSV no marca el mes parcial
 
 
 def googleTrends(refrescar: bool = True) -> pd.DataFrame:
     """Los doce términos: la caché si es más nueva que ``DIAS_TRENDS`` días; si no, la descarga, a ritmo
-    bajo. Ante un bloqueo se queda con la caché y lo anota; los CSV de ``trends_manual/`` mandan."""
+    bajo. Ante un bloqueo se queda con la caché y lo anota. Un CSV de ``trends_manual/`` reemplaza la
+    copia de la API de su término si es más nuevo que ella."""
     carpeta = CARPETA / "trends"
     carpeta.mkdir(parents=True, exist_ok=True)
     columnas: dict[str, pd.Series] = {}
@@ -469,9 +486,14 @@ def googleTrends(refrescar: bool = True) -> pd.DataFrame:
         for archivo in sorted(manual.glob("*.csv")):
             try:
                 serie = leerCsvTrends(archivo.read_text(encoding="utf-8-sig"))
-            except ValueError:
+            except ValueError as error:
+                print(f"AVISO incertidumbre: no se pudo leer {archivo.name} ({error})")
                 continue
-            if serie.name in inc.TERMINOS_GT:
+            if serie.name not in inc.TERMINOS_GT:
+                print(f"AVISO incertidumbre: {archivo.name} trae «{serie.name}», que no es un término del índice")
+                continue
+            api = carpeta / f"{serie.name.replace(' ', '_')}.csv"
+            if not api.is_file() or archivo.stat().st_mtime > api.stat().st_mtime:
                 columnas[serie.name] = serie
     return pd.DataFrame(columnas)
 
@@ -532,7 +554,7 @@ def _bajarEpu(refrescar: bool) -> Path:
     try:
         return _bajarEnlazado(_enlace(URL_EPU, r'href="([^"]*EPU_LATAM[^"]*\.xlsx)"'), "epu_latam.xlsx", refrescar)
     except (requests.RequestException, ValueError):
-        return _bajar(URL_EPU_RESPALDO, "epu_latam.xlsx", True)
+        return _bajar(URL_EPU_RESPALDO, "epu_latam.xlsx", refrescar)
 
 
 def calcular(datos: dict[str, object], historia: dict[str, pd.Series]) -> pd.DataFrame:
@@ -559,7 +581,7 @@ def calcular(datos: dict[str, object], historia: dict[str, pd.Series]) -> pd.Dat
     if con("merval"):
         nuevo.append(inc.depurarOhlc(datos["merval"][datos["merval"].index >= DESDE_MERVAL_NUEVO - pd.Timedelta(days=7)]))
     if con("msci_merval") and len(datos["msci_merval"]):
-        corte = nuevo[0].index.max() if nuevo else DESDE_MERVAL_NUEVO
+        corte = nuevo[0].index.max() if nuevo and len(nuevo[0]) else DESDE_MERVAL_NUEVO
         nuevo.append(datos["msci_merval"][datos["msci_merval"].index > corte])
     ohlc = pd.concat(nuevo).sort_index() if nuevo else pd.DataFrame(
         columns=["open", "high", "low", "close"], index=pd.DatetimeIndex([]), dtype=float)
@@ -592,13 +614,16 @@ def _columna(clave: str) -> str:
     return COLUMNAS_GT[clave.split(":", 1)[1]] if clave.startswith("termino:") else COLUMNAS[clave]
 
 
-def variables(desde: str = "2002-12", refrescar: bool = True) -> pd.DataFrame:
+def variables(desde: str = "2002-12", refrescar: bool = True, mes_en_curso: bool = False) -> pd.DataFrame:
     """Las quince variables (x, antes del z) y los doce términos de Google Trends, por mes.
 
-    ``fecha`` es el primer día del mes; NaN donde no hay dato (el mes en curso es parcial en las series
-    diarias). Con ``refrescar=False`` trabaja solo con la caché.
+    ``fecha`` es el primer día del mes; NaN donde no hay dato. El mes en curso no sale (sus promedios de
+    las series diarias son parciales) salvo con ``mes_en_curso``. Con ``refrescar=False`` trabaja solo
+    con la caché.
     """
     tabla = calcular(insumos(refrescar), cargarHistoria())
+    if not mes_en_curso:
+        tabla = tabla[tabla.index < pd.Timestamp(dt.date.today().replace(day=1))]
     tabla = tabla.loc[pd.Timestamp(desde):].dropna(how="all")
     return tabla.rename_axis("fecha").reset_index()
 
@@ -631,6 +656,8 @@ def validar(tabla: pd.DataFrame, procesadas: pd.DataFrame) -> pd.DataFrame:
         par = pd.concat([x[columna], procesadas[columna]], axis=1, keys=["x", "z"]).dropna()
         fuera = EXCLUIR_VALIDACION["*"] + EXCLUIR_VALIDACION.get(columna, ())
         par = par[~par.index.strftime("%Y-%m").isin(fuera)]
+        if len(par) < 3:
+            continue
         b, a = np.polyfit(par["x"], par["z"], 1)
         residuo = par["z"] - (a + b * par["x"])
         r2 = 1 - float((residuo ** 2).sum() / ((par["z"] - par["z"].mean()) ** 2).sum())

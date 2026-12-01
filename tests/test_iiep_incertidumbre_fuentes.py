@@ -170,6 +170,34 @@ class LecturaTests(unittest.TestCase):
         self.assertEqual(fila.iloc[0].tolist(), [100.0, 103.0, 98.0, 101.0])
 
 
+class DescargaTests(unittest.TestCase):
+    def test_una_pagina_de_error_no_pisa_la_copia(self) -> None:
+        ruta = Path(tempfile.mkdtemp()) / "x.xls"
+        ruta.write_bytes(b"<html>error</html>")
+        with self.assertRaises(ValueError):
+            fuentes._verificarFormato(ruta, "com3500.xls")
+        ruta.write_bytes(b"\xd0\xcf\x11\xe0resto")
+        fuentes._verificarFormato(ruta, "com3500.xls")
+
+    def test_csv_manual_sin_mes_en_curso_y_celda_vacia_como_faltante(self) -> None:
+        hoy = pd.Timestamp.today().to_period("M").to_timestamp()
+        texto = f"Mes,panico: (Argentina)\n2004-01,\n2004-02,3\n{hoy:%Y-%m},80\n"
+        serie = fuentes.leerCsvTrends(texto)
+        self.assertEqual(len(serie), 2)
+        self.assertTrue(np.isnan(serie.iloc[0]))
+
+    def test_variables_no_saca_el_mes_en_curso(self) -> None:
+        hoy = pd.Timestamp.today().to_period("M").to_timestamp()
+        tabla = pd.DataFrame({"VIXCLS (Z)": [1.0, 2.0]}, index=[hoy - pd.DateOffset(months=1), hoy])
+        originales = fuentes.insumos, fuentes.calcular
+        fuentes.insumos, fuentes.calcular = (lambda refrescar: {}), (lambda datos, historia: tabla)
+        try:
+            self.assertEqual(len(fuentes.variables()), 1)
+            self.assertEqual(len(fuentes.variables(mes_en_curso=True)), 2)
+        finally:
+            fuentes.insumos, fuentes.calcular = originales
+
+
 class ArmadoTests(unittest.TestCase):
     def test_historia_congelada(self) -> None:
         historia = fuentes.cargarHistoria()

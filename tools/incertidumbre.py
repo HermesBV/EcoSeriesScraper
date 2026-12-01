@@ -42,6 +42,10 @@ COLUMNAS_EPU = ("EPU_ARG_local", "EPU_ARG_foreign", "EPU_BRA_local", "EPU_BRA_fo
 MESES_CERO_EPU = (pd.Timestamp("2005-08-01"), pd.Timestamp("2022-05-01"))
 # El Excel usó 16,0 en mayo de 2022 (la hoja y el documento dicen el promedio de abril y junio: 51,25).
 SUSTITUTOS_EPU_EXCEL = {pd.Timestamp("2022-05-01"): 16.0}
+# Fin de la ventana de los z intermedios (componentes del EPU y términos de Trends): el último mes de la
+# muestra del documento. Así un mes nuevo no mueve la historia de x (con la ventana abierta, el x de la
+# historia cambia de forma no lineal, ~0,01 de z por mes agregado).
+FIN_VENTANA_Z = pd.Timestamp("2026-04-01")
 
 
 # ----------------------------------------------------------------------------- comunes
@@ -188,8 +192,8 @@ def rellenarCerosEpu(serie: pd.Series, meses: tuple[pd.Timestamp, ...] = MESES_C
 def xEpu(epu: pd.DataFrame, sustitutos: dict[pd.Timestamp, float] | None = None) -> pd.Series:
     """6/7 · (2/3 zArgLocal + 1/3 zArgExtranjera) + 1/7 · (lo mismo para Brasil).
 
-    Cada z es el del ln del componente sobre toda su historia desde 2002-12 (el ln no figura en la hoja
-    ni en el documento, pero sin él no se reproducen los z del Excel). Por omisión, los sustitutos del
+    Cada z es el del ln del componente, con media y desvío de 2002-12 a ``FIN_VENTANA_Z`` (el ln no figura
+    en la hoja ni en el documento, pero sin él no se reproducen los z del Excel). Por omisión, los sustitutos del
     Excel (``SUSTITUTOS_EPU_EXCEL``).
     """
     tabla = epu.loc[INICIO:, list(COLUMNAS_EPU)].dropna(how="any").copy()
@@ -199,7 +203,7 @@ def xEpu(epu: pd.DataFrame, sustitutos: dict[pd.Timestamp, float] | None = None)
             tabla.loc[mes, "EPU_ARG_foreign"] = valor
     if (tabla <= 0).any().any():
         raise ValueError("EPU con valores no positivos: no se puede tomar el logaritmo")
-    z = {c: zscore(np.log(tabla[c])) for c in COLUMNAS_EPU}
+    z = {c: zscore(np.log(tabla[c]), hasta=FIN_VENTANA_Z) for c in COLUMNAS_EPU}
     argentina = z["EPU_ARG_local"] * (2 / 3) + z["EPU_ARG_foreign"] * (1 / 3)
     brasil = z["EPU_BRA_local"] * (2 / 3) + z["EPU_BRA_foreign"] * (1 / 3)
     return argentina * (6 / 7) + brasil * (1 / 7)
@@ -212,7 +216,8 @@ def empalmarTrends(historia: pd.Series, nueva: pd.Series, meses: int = 60) -> pd
 
     Trends reescala cada consulta a su máximo y muestrea: recalcular todo con la descarga nueva mueve la
     historia (R² 0,83 contra el Excel). Por eso los meses nuevos se multiplican por la razón (MCO sin
-    constante, que conserva el cero) estimada en los últimos ``meses`` en común (R² 0,99999).
+    constante, que conserva el cero) estimada en los últimos ``meses`` en común: el promedio de los z
+    queda con R² 0,99999 contra el del Excel (por término, entre 0,986 y 0,999, por el muestreo).
     """
     comunes = pd.concat([historia, nueva], axis=1, keys=["h", "n"]).dropna().iloc[-meses:]
     if comunes.empty or float((comunes["n"] ** 2).sum()) == 0:
@@ -223,14 +228,14 @@ def empalmarTrends(historia: pd.Series, nueva: pd.Series, meses: int = 60) -> pd
 
 
 def xGoogleTrends(terminos: pd.DataFrame, minimo_terminos: int | None = None) -> pd.Series:
-    """Promedio simple, mes a mes, del z de cada término sobre toda su historia.
+    """Promedio simple, mes a mes, del z de cada término (media y desvío hasta ``FIN_VENTANA_Z``).
 
     El Excel no vuelve a estandarizar el promedio (la hoja y el documento dicen que sí): «GT (Z)» es
     exactamente el promedio de los doce z. Un mes entra solo si tiene al menos ``minimo_terminos``
     términos (por omisión, todos los de la tabla).
     """
     tabla = terminos.loc[INICIO:].astype(float)
-    z = tabla.apply(zscore)
+    z = tabla.apply(zscore, hasta=FIN_VENTANA_Z)
     minimo = tabla.shape[1] if minimo_terminos is None else minimo_terminos
     return z.mean(axis=1).where(z.notna().sum(axis=1) >= minimo).dropna()
 
