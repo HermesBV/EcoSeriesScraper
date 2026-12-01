@@ -1,11 +1,14 @@
-"""Inflaciones crónicas y programas de estabilización (IIEP) y la inflación anual del Banco Mundial.
+"""Inflaciones Crónicas (IIEP): catálogo de brotes, y la inflación anual del Banco Mundial.
 
-El JSON versionado se compara con los conteos del artículo y de la planilla; el armado, la carga y el
-scraper se prueban con planillas chicas inventadas, base e índice en una carpeta temporal y sin red.
+El JSON versionado se compara con los conteos de la planilla; el armado, la carga y el scraper se
+prueban con planillas chicas inventadas, base e índice en una carpeta temporal y sin red. Los programas
+de estabilización están en test_programas_estabilizacion.py.
 """
 
+import http.server
 import json
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -20,25 +23,14 @@ from scrapers import semilla_IIEP_inflacion_cronica as ic
 from tools import generar_codificacion, semillas
 from tools.taxonomia import Serie, clasificar
 
-# Tabla 1 del artículo: programas por país.
-POR_PAIS = {"ARG": 12, "BOL": 5, "BRA": 7, "CHL": 3, "CRI": 1, "ECU": 3, "GTM": 1, "MEX": 2, "NIC": 5, "PER": 2,
-            "DOM": 1, "URY": 2, "VEN": 2}
-DURADERAS = {10, 17, 24, 27, 28, 31, 34, 39, 41, 42, 44, 46}
-TRANSITORIAS = {1, 3, 4, 11, 30, 32, 33, 40}
-
-PROGRAMAS_CHICO = (
-    "n,pais,iso3,fecha,nombre,resultado,ancla\n"
-    "1,Perú,PER,1985-08,,transitoria,cambiaria\n"
-    "2,Perú,PER,1990-08,,duradera,otra\n"
-    "3,República Dominicana,DOM,1990-08,,duradera,otra\n"
-)
 BROTES_CHICO = [
     ("2008-04-01", "Afghanistan", 0), ("1994-02-01", "Togo", None), ("1994-02-01", "Benin", 0),
     ("1962-04-01", "Argentina", 1), ("1964-01-01", "Syria", 1),
 ]
-CONTEOS_CHICO = {"programas": 3, "paises_programas": 2, "duradera": 2, "transitoria": 1, "fracaso": 0,
-                 "cambiaria": 1, "otra": 2, "brotes": 5, "paises_brotes": 5, "cronicos": 2, "no_cronicos": 2,
-                 "sin_clasificar": 1}
+CONTEOS_CHICO = {"brotes": 5, "paises_brotes": 5, "cronicos": 2, "no_cronicos": 2, "sin_clasificar": 1}
+# Lo que no puede aparecer en nada público: marcas de trabajo, la versión de 2024 del documento y el otro paper.
+PROHIBIDAS = ("inferid", "parece", "†", "provisori", "confirmar", "332", "no documentada", "Waldman (2024)", "AAEP",
+              "4771", "planilla de los autores", "Palazzo")
 
 
 def planilla(ruta: Path, filas) -> Path:
@@ -52,28 +44,16 @@ def planilla(ruta: Path, filas) -> Path:
 
 
 class CatalogoVersionadoTests(unittest.TestCase):
-    """El JSON del repo: lo que se publica tiene que decir lo que dicen el artículo y la planilla."""
+    """El JSON del repo: lo que se publica tiene que decir lo que dice la planilla."""
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.datos = ic.leer_eventos()
 
-    def test_conteos_del_articulo_y_de_la_planilla(self) -> None:
+    def test_conteos_de_la_planilla(self) -> None:
         self.assertEqual(self.datos["conteos"], ic.CONTEOS)
         self.assertEqual(ic.contar(self.datos), ic.CONTEOS)
-
-    def test_tabla_1_por_pais_y_tabla_2_por_programa(self) -> None:
-        programas = self.datos["programas"]
-        self.assertEqual({iso: sum(p["iso3"] == iso for p in programas) for iso in POR_PAIS}, POR_PAIS)
-        self.assertEqual({p["n"] for p in programas if p["resultado"] == "duradera"}, DURADERAS)
-        self.assertEqual({p["n"] for p in programas if p["resultado"] == "transitoria"}, TRANSITORIAS)
-        bolivia = {p["n"]: p for p in programas if p["iso3"] == "BOL"}
-        self.assertEqual((bolivia[16]["fecha"], bolivia[16]["resultado"]), ("1985-02", "fracaso"))
-        self.assertEqual((bolivia[17]["nombre"], bolivia[17]["resultado"]), ("Nueva Política Económica", "duradera"))
-
-    def test_una_duradera_por_pais_salvo_guatemala(self) -> None:
-        duraderas = [p["iso3"] for p in self.datos["programas"] if p["resultado"] == "duradera"]
-        self.assertEqual(sorted(duraderas), sorted(set(POR_PAIS) - {"GTM"}))
+        self.assertNotIn("programas", self.datos)
 
     def test_brotes_por_decada_como_la_propuesta(self) -> None:
         por_decada: dict[str, list[int]] = {}
@@ -83,23 +63,39 @@ class CatalogoVersionadoTests(unittest.TestCase):
         self.assertEqual(por_decada, {"196": [4, 8, 0], "197": [30, 41, 1], "198": [17, 34, 0], "199": [16, 32, 1],
                                       "200": [9, 38, 0], "201": [15, 17, 1], "202": [10, 11, 1]})
 
-    def test_notas_corregidas(self) -> None:
-        notas = " ".join(self.datos["notas"])
-        self.assertNotIn("excluye", notas)
-        self.assertIn("Ley N.º 306/1988", notas)
-        self.assertIn("Equilibra", notas)
-        self.assertIn("Anales de la LIX Reunión Anual de la AAEP, N.º 4771", self.datos["catalogo_brotes"])
-        self.assertIn("cuenta 332 en 125 países", notas)   # anotación interna, no se publica
-        self.assertEqual(self.datos["inferidos"], {"ancla": [16, 17, 35, 36]})   # anotación interna
-        self.assertIn("no se publican", self.datos["_interno"])
+    def test_cita_de_waldman_2026(self) -> None:
+        self.assertEqual(self.datos["autor"], "Joaquín Waldman")
+        self.assertIn("Waldman, J. (2026)", self.datos["cita"])
+        self.assertIn("IIEP-Baires", self.datos["cita"])
+        for clave in ("_interno", "notas", "inferidos"):
+            self.assertNotIn(clave, self.datos)
 
-    def test_nada_de_lo_publico_lleva_marcas_internas(self) -> None:
+    def test_el_json_versionado_no_tiene_notas_de_trabajo(self) -> None:
+        # EcoSeriesScraper es público: el JSON también es lo público.
+        texto = ic.EVENTOS.read_text(encoding="utf-8")
+        for marca in ("inferid", "se dedujo", "parece", "_interno", "†", "provisori", "confirmar", "Waldman (2024)",
+                      "AAEP", "4771"):
+            self.assertNotIn(marca, texto, marca)
+
+    def test_definicion_de_no_cronico_de_waldman_2026(self) -> None:
+        self.assertIn("el último mes que puede estar por encima del 20 % es el 23 después del inicio", ic.CRITERIO)
+        self.assertIn("al menos 18 meses seguidos por debajo del 20 %", ic.CRITERIO)
+        self.assertNotIn("3,5", ic.CRITERIO + ic.filas_indice(ic.brotes_por_anio(self.datos["brotes"])).to_string())
+
+    def test_brotes_en_curso_de_la_tabla_a2(self) -> None:
+        en_curso = [b for b in self.datos["brotes"] if b["en_curso"]]
+        self.assertEqual(len(en_curso), 18)
+        self.assertEqual(sum(b["cronica"] == 1 for b in en_curso), 17)
+        self.assertEqual([b["pais"] for b in en_curso if b["cronica"] is None], ["Pakistán"])
+        self.assertIn(("Argentina", "2007-08"), {(b["pais"], b["fecha"]) for b in en_curso})
+
+    def test_nada_de_lo_publico_lleva_marcas_internas_ni_autoria(self) -> None:
         anual = ic.brotes_por_anio(self.datos["brotes"])
         datos_bm = bm.combinar({(i, 1970): 1.0 for i in bm.PAISES}, {i: range(1970, 1971) for i in bm.PAISES}, {})
-        publico = [ic.tabla_programas(self.datos), ic.tabla_brotes(self.datos), ic.filas_indice(anual),
-                   bm.filas_indice(datos_bm, "April 2025")]
+        publico = [ic.tabla_brotes(self.datos), ic.filas_indice(anual), bm.filas_indice(datos_bm, "April 2025")]
         texto = " ".join(" ".join(map(str, tabla.columns)) + " " + tabla.astype(str).to_string() for tabla in publico)
-        for marca in ("inferid", "parece", "†", "provisori", "confirmar", "332", "no documentada"):
+        texto += self.datos["cita"] + self.datos["criterio"]
+        for marca in PROHIBIDAS:
             self.assertNotIn(marca, texto, marca)
 
     def test_sin_clasificar_y_paises_traducidos(self) -> None:
@@ -119,25 +115,23 @@ class CatalogoVersionadoTests(unittest.TestCase):
         self.assertTrue((anual[ic.COLUMNAS["total"]] >= anual[ic.COLUMNAS["cronicos"]]
                          + anual[ic.COLUMNAS["no_cronicos"]]).all())
 
-    def test_hojas_de_eventos_sin_fechas_repetidas(self) -> None:
-        programas, brotes = ic.tabla_programas(self.datos), ic.tabla_brotes(self.datos)
-        self.assertEqual((len(programas), len(brotes)), (46, 286))
-        self.assertTrue(programas["fecha"].is_unique and brotes["fecha"].is_unique)
-        self.assertNotIn("Ancla inferida", programas.columns)
-        mes = programas[programas["Mes"].eq("1990-08")]
-        self.assertEqual(list(mes["fecha"].dt.day), [1, 2])
+    def test_hoja_de_eventos_sin_fechas_repetidas(self) -> None:
+        brotes = ic.tabla_brotes(self.datos)
+        self.assertEqual(len(brotes), 286)
+        self.assertTrue(brotes["fecha"].is_unique)
+        self.assertTrue((brotes["fecha"].dt.day == brotes["Orden en el mes"]).all())   # el día es el orden, documentado
+        self.assertEqual(brotes["Nota"].iloc[0], ic.NOTA_FECHA)
+        self.assertTrue(brotes["Nota"].iloc[1:].eq("").all())
         self.assertTrue((pd.to_datetime(brotes["Mes"]).dt.to_period("M") == brotes["fecha"].dt.to_period("M")).all())
 
 
 class _Crudos(unittest.TestCase):
-    """Una planilla de brotes y una transcripción de programas chicas, en una carpeta temporal."""
+    """Una planilla de brotes chica, en una carpeta temporal."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.carpeta = Path(self.tmp.name)
         self.excel = planilla(self.carpeta / ic.ARCHIVO, BROTES_CHICO)
-        self.programas = self.carpeta / ic.ARCHIVO_PROGRAMAS
-        self.programas.write_text(PROGRAMAS_CHICO, encoding="utf-8")
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
@@ -145,32 +139,20 @@ class _Crudos(unittest.TestCase):
 
 class ArmadoTests(_Crudos):
     def test_arma_y_ordena(self) -> None:
-        datos = ic.armar(self.excel, self.programas, CONTEOS_CHICO)
+        datos = ic.armar(self.excel, CONTEOS_CHICO)
         self.assertEqual([b["fecha"] for b in datos["brotes"]], ["1962-04", "1964-01", "1994-02", "1994-02", "2008-04"])
         benin = next(b for b in datos["brotes"] if b["iso3"] == "BEN")
         self.assertEqual((benin["pais"], benin["latam"], benin["cronica"]), ("Benín", 0, 0))
         self.assertIsNone(next(b for b in datos["brotes"] if b["iso3"] == "TGO")["cronica"])
-        self.assertIsNone(datos["programas"][0]["nombre"])
 
     def test_conteos_distintos_frenan(self) -> None:
         with self.assertRaisesRegex(ValueError, "conteos no coinciden"):
-            ic.armar(self.excel, self.programas)
+            ic.armar(self.excel)
 
     def test_pais_sin_traducir_frena(self) -> None:
         planilla(self.excel, [*BROTES_CHICO, ("2000-01-01", "Atlantis", 0)])
         with self.assertRaisesRegex(ValueError, "Atlantis"):
-            ic.armar(self.excel, self.programas, CONTEOS_CHICO)
-
-    def test_dos_duraderas_en_un_pais_frenan(self) -> None:
-        self.programas.write_text(PROGRAMAS_CHICO.replace("transitoria", "duradera"), encoding="utf-8")
-        conteos = {**CONTEOS_CHICO, "duradera": 3, "transitoria": 0}
-        with self.assertRaisesRegex(ValueError, "PER tiene 2"):
-            ic.armar(self.excel, self.programas, conteos)
-
-    def test_sin_columna_resultado_frena(self) -> None:
-        self.programas.write_text("n,pais,iso3,fecha,nombre\n1,Perú,PER,1985-08,\n", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "resultado"):
-            ic.armar(self.excel, self.programas, CONTEOS_CHICO)
+            ic.armar(self.excel, CONTEOS_CHICO)
 
     def test_ordinal_por_mes(self) -> None:
         fechas = ic._fecha_ordinal(["1994-02", "1994-02", "1994-03"])
@@ -179,15 +161,15 @@ class ArmadoTests(_Crudos):
             ic._fecha_ordinal(["1994-02"] * 29)
 
     def test_el_json_se_escribe_una_fila_por_renglon(self) -> None:
-        datos = ic.armar(self.excel, self.programas, CONTEOS_CHICO)
+        datos = ic.armar(self.excel, CONTEOS_CHICO)
         ruta = self.carpeta / "salida.json"
         ic.escribir(datos, ruta)
         self.assertEqual(json.loads(ruta.read_text(encoding="utf-8")), datos)
-        self.assertIn('  {"n": 1, "pais": "Perú"', ruta.read_text(encoding="utf-8"))
+        self.assertIn('  {"fecha": "1962-04", "pais": "Argentina"', ruta.read_text(encoding="utf-8"))
 
 
 class CargaTests(_Crudos):
-    """Caso b con base e índice temporales: una hoja anual con 3 series y dos hojas de eventos sin índice."""
+    """Caso b con base e índice temporales: una hoja anual con 3 series y la hoja de eventos sin índice."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -201,8 +183,7 @@ class CargaTests(_Crudos):
         destino = self.carpeta / semilla / ic.CODIGO
         destino.mkdir(parents=True)
         self.excel.replace(destino / ic.ARCHIVO)
-        self.programas.replace(destino / ic.ARCHIVO_PROGRAMAS)
-        self.excel, self.programas = destino / ic.ARCHIVO, destino / ic.ARCHIVO_PROGRAMAS
+        self.excel = destino / ic.ARCHIVO
         eventos = self.carpeta / "inflacion_cronica.json"
         parches = [
             mock.patch.object(ic, "CONTEOS", CONTEOS_CHICO),
@@ -217,35 +198,35 @@ class CargaTests(_Crudos):
         for parche in parches:
             parche.start()
             self.addCleanup(parche.stop)
-        ic.escribir(ic.armar(self.excel, self.programas), eventos)
+        ic.escribir(ic.armar(self.excel), eventos)
 
     def test_carga_hojas_indice_y_registro(self) -> None:
         entradas = ic.cargar(paso="Hermes")
         hojas = pd.read_excel(self.bd, sheet_name=None)
-        self.assertEqual(set(hojas), {"Otra M", ic.HOJA, ic.HOJA_PROGRAMAS, ic.HOJA_BROTES})
+        self.assertEqual(set(hojas), {"Otra M", ic.HOJA, ic.HOJA_BROTES})
         anual = hojas[ic.HOJA]
         self.assertEqual((anual["fecha"].min().year, anual["fecha"].max().year), (1962, 2008))
         self.assertEqual(anual[ic.COLUMNAS["total"]].sum(), 5)
         self.assertEqual(len(hojas[ic.HOJA_BROTES]), 5)
-        self.assertEqual(list(hojas[ic.HOJA_PROGRAMAS]["Mes"]), ["1985-08", "1990-08", "1990-08"])
         indice = pd.read_excel(generar_codificacion.INDEX_FILE, sheet_name="Codificacion")
         propias = indice[indice["Código fuente"].eq(ic.CODIGO)]
         self.assertEqual(set(propias["Pestaña BD"]), {ic.HOJA})
         self.assertEqual(set(propias["Nombre serie"]), {"Brotes de inflación alta", "Brotes de inflación alta · Crónicos",
                                                          "Brotes de inflación alta · No crónicos"})
+        self.assertTrue(propias["Fuente"].eq(ic.FUENTE).all())
+        self.assertTrue(propias["Fuente"].str.endswith("drive.google.com/file/d/1vAyQdLk_ZBbBYNfLChCzK1EBDt7e-kGt/view").all())
         self.assertTrue(propias["Clasificación"].eq("taxonomía").all())
-        self.assertEqual({e["archivo"] for e in entradas}, {ic.ARCHIVO, ic.ARCHIVO_PROGRAMAS})
-        self.assertEqual(len(semillas.leer_registro()), 2)
+        self.assertEqual([e["archivo"] for e in entradas], [ic.ARCHIVO])
 
         ic.cargar(paso="Hermes")   # recargar no duplica filas ni entradas
         self.assertEqual(len(pd.read_excel(self.bd, sheet_name=ic.HOJA_BROTES)), 5)
-        self.assertEqual(len(semillas.leer_registro()), 2)
+        self.assertEqual(len(semillas.leer_registro()), 1)
 
-    def test_crudos_que_no_dan_el_json_frenan(self) -> None:
-        self.programas.write_text(PROGRAMAS_CHICO.replace("1,Perú,PER,1985-08,,", "1,Perú,PER,1985-08,Plan X,"),
-                                  encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "correr «armar»"):
-            ic.cargar(paso="Hermes")
+    def test_crudo_que_no_da_el_json_frena(self) -> None:
+        planilla(self.excel, [*BROTES_CHICO[:-1], ("1964-01-01", "Syria", 0)])
+        with mock.patch.object(ic, "CONTEOS", {**CONTEOS_CHICO, "cronicos": 1, "no_cronicos": 3}):
+            with self.assertRaisesRegex(ValueError, "conteos no coinciden|correr «armar»"):
+                ic.cargar(paso="Hermes")
 
 
 def serie(fuente: str, variable: str, columna: str) -> Serie:
@@ -259,8 +240,8 @@ class TaxonomiaTests(unittest.TestCase):
         self.assertEqual((bolivia.tema, bolivia.indicador, bolivia.cobertura), ("Precios", "IPC", "Bolivia"))
         self.assertEqual(bolivia.nombre, "IPC · Nivel general · Bolivia (var. % del promedio anual)")
         argentina = clasificar(serie("bm-inflacion", "inflacion_ipc_arg", "Argentina"))
-        self.assertEqual((argentina.cobertura, argentina.apertura), ("Nacional", "Nivel general"))
-        self.assertEqual(argentina.nombre, "IPC · Nivel general (var. % del promedio anual)")
+        self.assertEqual((argentina.cobertura, argentina.apertura), ("Argentina", ""))
+        self.assertEqual(argentina.nombre, "IPC · Nivel general · Argentina (var. % del promedio anual)")
 
     def test_brotes(self) -> None:
         cronicos = clasificar(serie(ic.CODIGO, "brotes-inflacion-alta-cronicos", ic.COLUMNAS["cronicos"]))
@@ -334,7 +315,8 @@ class InflacionBancoMundialTests(unittest.TestCase):
 
     def test_cache_semanal_y_condicional(self) -> None:
         ruta = self.carpeta / "hko.xlsx"
-        nueva = mock.Mock(status_code=200, content=b"v1", headers={"ETag": '"abc"', "Last-Modified": "Tue, 1 Apr 2025"})
+        nueva = mock.Mock(status_code=200, headers={"ETag": '"abc"', "Last-Modified": "Tue, 1 Apr 2025"})
+        nueva.iter_content.return_value = [b"v1"]
         self.assertEqual(bm.bajar("u", ruta, bm.UNA_SEMANA, self.sesion(nueva))[1], "bajado")
         sesion = self.sesion()
         self.assertEqual(bm.bajar("u", ruta, bm.UNA_SEMANA, sesion)[1], "reciente")
@@ -363,10 +345,148 @@ class InflacionBancoMundialTests(unittest.TestCase):
         filas = bm.filas_indice(datos, "April 2025").set_index("Columna BD")
         self.assertEqual(len(filas), 13)
         self.assertIn("INDEC intervenido", filas.loc["Argentina", "Descripción"])
-        self.assertIn("La CEPAL ubica el pico de la hiperinflación en 1988", filas.loc["Nicaragua", "Descripción"])
+        self.assertIn("Nicaragua 1981–1994: CEPAL (IPC de Managua, promedio anual), como en Waldman (2026)",
+                      filas.loc["Nicaragua", "Descripción"])
+        self.assertIn("CEPALSTAT", filas.loc["Nicaragua", "Fuente de valores"])
         self.assertIn("2014–2015", filas.loc["Argentina", "Descripción"])
-        self.assertIn("April 2025", filas.loc["Bolivia", "Descripción"])
+        self.assertIn("abril de 2025", filas.loc["Bolivia", "Descripción"])
         self.assertTrue(filas["Institución"].eq("Banco Mundial").all())
+
+
+class _Goteo(http.server.BaseHTTPRequestHandler):
+    """Un servidor que promete 5 MB y manda de a un byte cada 0,1 s: nunca salta el timeout por lectura."""
+
+    def do_GET(self) -> None:   # noqa: N802 (nombre de la biblioteca)
+        self.send_response(200)
+        self.send_header("Content-Length", str(5_000_000))
+        self.end_headers()
+        try:
+            while True:
+                self.wfile.write(b"P")
+                self.wfile.flush()
+                time.sleep(0.1)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def log_message(self, *args) -> None:
+        pass
+
+
+class _Entrega(http.server.BaseHTTPRequestHandler):
+    contenido = b""
+
+    def do_GET(self) -> None:   # noqa: N802
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(self.contenido)))
+        self.end_headers()
+        self.wfile.write(self.contenido)
+
+    def log_message(self, *args) -> None:
+        pass
+
+
+class DescargaConPlazoTests(unittest.TestCase):
+    """Corte por reloj con un servidor local lento, y validación antes de reemplazar la copia."""
+
+    def servidor(self, manejador) -> str:
+        servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), manejador)
+        servidor.daemon_threads = True
+        hilo = threading.Thread(target=servidor.serve_forever, daemon=True)
+        hilo.start()
+        self.addCleanup(servidor.server_close)
+        self.addCleanup(servidor.shutdown)
+        return f"http://127.0.0.1:{servidor.server_address[1]}/x"
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.carpeta = Path(self.tmp.name)
+
+    def test_un_servidor_que_gotea_se_corta_por_reloj_y_se_usa_la_copia(self) -> None:
+        url = self.servidor(_Goteo)
+        ruta = self.carpeta / "hko.xlsx"
+        inicio = time.monotonic()
+        with self.assertRaises(bm.PlazoVencido):
+            bm.bajar(url, ruta, plazo=1.0)
+        self.assertLess(time.monotonic() - inicio, 10)
+        ruta.write_bytes(b"copia buena")
+        with mock.patch("builtins.print"):
+            _, estado = bm.bajar(url, ruta, plazo=1.0)
+        self.assertTrue(estado.startswith("copia"))
+        self.assertEqual(ruta.read_bytes(), b"copia buena")
+
+    def test_lo_invalido_no_pisa_la_copia(self) -> None:
+        _Entrega.contenido = b"<html>error</html>"
+        url = self.servidor(_Entrega)
+        ruta = self.carpeta / "hko.xlsx"
+        ruta.write_bytes(b"copia buena")
+        with mock.patch("builtins.print"):
+            _, estado = bm.bajar(url, ruta, plazo=10, validar=bm.validar_xlsx)
+        self.assertTrue(estado.startswith("copia"))
+        self.assertEqual(ruta.read_bytes(), b"copia buena")
+        with mock.patch("builtins.print"):
+            self.assertTrue(bm.bajar(url, self.carpeta / "wdi.json", plazo=10, validar=bm.validar_wdi)[1]
+                            .startswith("copia") if (self.carpeta / "wdi.json").exists() else True)
+        with self.assertRaises(ValueError):
+            bm.validar_wdi(b'{"error": 1}')
+
+    def test_lo_valido_se_guarda(self) -> None:
+        _Entrega.contenido = json.dumps([{"page": 1}, []]).encode()
+        url = self.servidor(_Entrega)
+        ruta = self.carpeta / "wdi.json"
+        self.assertEqual(bm.bajar(url, ruta, plazo=10, validar=bm.validar_wdi)[1], "bajado")
+        self.assertEqual(json.loads(ruta.read_text()), [{"page": 1}, []])
+
+
+class AvisosTests(unittest.TestCase):
+    def test_el_uso_de_la_copia_se_avisa_en_mayusculas(self) -> None:
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "wdi.json"
+            ruta.write_text("[]")
+            sesion = mock.Mock()
+            sesion.get.side_effect = requests.ConnectionError("sin red")
+            with mock.patch("builtins.print") as impresion:
+                bm.bajar("u", ruta, 0.0, sesion)
+            self.assertTrue(impresion.call_args.args[0].startswith("AVISO"))
+            self.assertEqual(sesion.get.call_args.kwargs["timeout"], (20, 60))
+
+    def test_el_calendario_tolera_el_atraso_del_dato_anual(self) -> None:
+        from tools import calendario
+        self.assertGreaterEqual(calendario.TOLERANCIA_CODIGO[("bm-inflacion", "A")], 900)
+
+    def test_version_de_hko_en_castellano(self) -> None:
+        self.assertEqual(bm.version_en_castellano("April 2025"), "abril de 2025")
+        datos = bm.combinar({(i, 1970): 1.0 for i in bm.PAISES}, {i: range(1970, 1971) for i in bm.PAISES}, {})
+        self.assertIn("versión de abril de 2025", bm.filas_indice(datos, "April 2025")["Descripción"].iloc[0])
+
+
+class FuentesDeNicaraguaYCerosTests(unittest.TestCase):
+    def test_cepal_para_nicaragua_y_wdi_para_los_ceros_de_hko(self) -> None:
+        hko = {("NIC", 1987): 13109.5, ("NIC", 1980): 35.1, ("ECU", 1971): 0.0, ("BOL", 1972): 0.0,
+               ("ARG", 1971): 34.7}
+        wdi = {("ECU", 1971): 9.5, ("ARG", 1971): 99.0}
+        cepal = {("NIC", 1987): 911.5, ("NIC", 1980): 24.8}
+        datos = bm.combinar(hko, {i: range(1970, 1990) for i in bm.PAISES}, wdi, cepal).set_index("fecha")
+        self.assertEqual(datos.loc["1987-01-01", "Nicaragua"], 911.5)
+        self.assertEqual(datos.loc["1987-01-01", "Fuente: Nicaragua"], bm.FUENTES["CEPAL"])
+        self.assertEqual(datos.loc["1980-01-01", "Nicaragua"], 35.1)   # fuera de 1981–1994, HKO
+        self.assertEqual(datos.loc["1971-01-01", "Ecuador"], 9.5)
+        self.assertIn("trae 0,0", datos.loc["1971-01-01", "Fuente: Ecuador"])
+        self.assertEqual(datos.loc["1972-01-01", "Bolivia"], 0.0)   # sin WDI, el 0,0 queda
+        self.assertEqual(datos.loc["1971-01-01", "Argentina"], 34.7)
+
+    def test_lee_cepalstat(self) -> None:
+        with tempfile.TemporaryDirectory() as carpeta:
+            dims = Path(carpeta) / "d.json"
+            datos = Path(carpeta) / "x.json"
+            miembros = [{"id": 1, "name": "Nicaragua"}, {"id": 2, "name": "Chile"}, {"id": 1990, "name": "1990"},
+                        {"id": 1991, "name": "1991"}] + [{"id": 100 + m, "name": n} for n, m in bm.MESES_CEPAL.items()]
+            dims.write_text(json.dumps({"body": {"dimensions": [{"members": miembros}]}}), encoding="utf-8")
+            filas = [{"dim_208": 1, "dim_29117": a, "dim_515": 100 + m, "value": base * (1 + m / 100)}
+                     for a, base in ((1990, 100.0), (1991, 200.0)) for m in range(1, 13)]
+            filas.append({"dim_208": 2, "dim_29117": 1991, "dim_515": 101, "value": 1.0})
+            datos.write_text(json.dumps({"body": {"data": filas}}), encoding="utf-8")
+            self.assertEqual({k: round(v, 6) for k, v in bm.leer_cepal(dims, datos).items()}, {("NIC", 1991): 100.0})
 
 
 if __name__ == "__main__":

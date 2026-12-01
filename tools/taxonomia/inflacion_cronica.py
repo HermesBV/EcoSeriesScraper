@@ -1,16 +1,15 @@
-"""Reglas de «Inflaciones crónicas y programas de estabilización» (IIEP) y de su inflación de fondo.
+"""Reglas de «Inflaciones Crónicas» (brotes, IIEP) y de la inflación anual de «Programas de Estabilización».
 
 Alcance: las fuentes completas ``iiep-inflacion-cronica`` y ``bm-inflacion`` (por ``Variable``).
 
 Árbol (Tema «Precios»):
 
     Brotes de inflación alta > Total | Crónicos | No crónicos
-    IPC > Nacional > Nivel general                     Argentina (var. % del promedio anual)
-    IPC > Bolivia | Brasil | … | Venezuela             los otros 12 países de la Tabla 1
+    IPC > Argentina | Bolivia | Brasil | … | Venezuela    los 13 países de la Tabla 1
 
-La inflación anual de cada país es el IPC nivel general: va con el IPC, como el de Estados Unidos
-(«IPC · Nivel general · Estados Unidos»), y la de Argentina junto al IPC nacional del INDEC, con el
-mismo nombre que la variación interanual salvo la medida. La fuente (Banco Mundial) es un atributo.
+La inflación anual de cada país es el IPC nivel general: va con el IPC, con el país como cobertura, como el de
+Estados Unidos («IPC · Nivel general · Estados Unidos»). Argentina también: la serie del Banco Mundial no va en
+Nacional junto al IPC del INDEC, para que en el buscador no se confunda con él.
 """
 
 from __future__ import annotations
@@ -41,9 +40,6 @@ def _inflacion(serie: Serie) -> Clasificacion | None:
     if not serie.variable.startswith(_PREFIJO_IPC) or not serie.columna:
         return None
     pais = serie.columna
-    if serie.variable == f"{_PREFIJO_IPC}arg":
-        return Clasificacion(tema="Precios", indicador="IPC", cobertura="Nacional", apertura="Nivel general",
-                             nombre=con_medida(f"IPC{SEPARADOR}Nivel general", PROMEDIO_ANUAL), unidad="%")
     return Clasificacion(tema="Precios", indicador="IPC", cobertura=pais,
                          nombre=con_medida(f"IPC{SEPARADOR}Nivel general{SEPARADOR}{pais}", PROMEDIO_ANUAL),
                          unidad="%")

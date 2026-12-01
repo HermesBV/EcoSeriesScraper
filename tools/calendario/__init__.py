@@ -40,7 +40,9 @@ LECTORES: dict[str, Callable[[date], Lectura]] = {
 EXCLUIDOS = {"datos.gob.ar"}
 # Días desde el comienzo del último período en base hasta considerarlo atrasado.
 TOLERANCIA = {"D": 30, "S": 30, "M": 75, "T": 200, "A": 500}
-TOLERANCIA_CODIGO = {("mch-sipa", "M"): 150, ("mch-ripte", "M"): 110}
+TOLERANCIA_CODIGO = {("mch-sipa", "M"): 150, ("mch-ripte", "M"): 110,
+                     # El dato anual del Banco Mundial de un año llega a mediados del año siguiente o más tarde.
+                     ("bm-inflacion", "A"): 900}
 DIFUSION_SIN_HORA = time(23, 59)  # Una difusión sin hora cuenta como salida al final del día.
 UTC_ARGENTINA = timedelta(hours=3)  # Argentina no tiene horario de verano: UTC-3 todo el año.
 
