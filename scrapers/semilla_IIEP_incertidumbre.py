@@ -8,10 +8,11 @@ en Google), reescalado a media 0 y desvío 1.
 
 El archivo es ``Variables Incertidumbre.xlsx`` de los autores (hoja «Variables Procesadas»), en
 ``semillas/iiep-incertidumbre/``. No se versiona; sí ``semilla_IIEP_incertidumbre.json``, con los
-parámetros congelados de la estimación del documento (muestra 2004-01 a 2026-04: medias y
+parámetros congelados de la estimación en la muestra del documento (2004-01 a 2026-04: medias y
 desvíos de cada variable, coeficientes del primer componente, media y desvío de ese componente)
-y las variables de esa muestra. Así la historia publicada es exactamente la del documento y
-cada mes nuevo se calcula con esos mismos pesos.
+y las variables de esa muestra. Los datos de EPU y Google Trends de 2026 se reconstruyeron desde
+su fuente (``RECONSTRUIDOS``); el resto de la muestra es la del Excel. La historia publicada sale
+de esa muestra y cada mes nuevo se calcula con esos mismos pesos.
 
 Actualizar: lo normal es la corrida diaria (``scraper_IIEP_incertidumbre.py``, con las variables
 rehechas desde sus fuentes). Como respaldo, el Excel actualizado de los autores se pone en
@@ -24,7 +25,7 @@ historia crece (R² 0,9999 con un año más, 0,9998 con tres). Si no ajusta, la 
 versión entra en los meses que tienen todas sus variables, nunca antes del comienzo de su muestra.
 
 Versiones publicadas: la principal (15 variables), la reducida (10 variables: sin VIX, EMBI,
-volatilidad del EMBI, EPU ni MERVAL; correlación 0,988 con la principal), la de Google Trends
+volatilidad del EMBI, EPU ni MERVAL; correlación 0,981 con la principal), la de Google Trends
 (primer componente de los doce términos de búsqueda, hoja «PCA GT» del Excel; no está en el
 documento, la publica el autor) y la contribución de cada variable a la principal (coeficiente ×
 variable estandarizada ÷ desvío del componente; suman el índice). Los controles de robustez del
@@ -51,11 +52,14 @@ PARAMETROS = Path(__file__).with_suffix(".json")
 # Una recta peor que esto entre el Excel nuevo y la muestra congelada no es un cambio de escala (las
 # variables compuestas pierden algo de linealidad con cada año que se agrega a su historia).
 R2_MINIMO = 0.999
-# Meses de la muestra del documento que no sirven para ajustar la recta de una variable: en el Excel de los
-# autores, las filas de 2026 de la hoja «Mensual» están corridas de columna y el EPU (Z) de 2026-01 a 2026-04
-# es otra cosa (6,6 a 6,9 contra −0,11 en 2025-12). El documento los usó así y la historia publicada los
-# conserva; sólo se los saca del ajuste, para que el EPU rehecho desde la fuente calce en los demás meses.
-EXCLUIR_DEL_AJUSTE = {"EPU (Z)": ("2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01")}
+# Datos de la muestra que se reconstruyeron desde su fuente (``iiep_incertidumbre_fuentes``) al congelar: en
+# el Excel de los autores, las filas de 2026 de la hoja «Mensual» quedaron corridas de columna. Cada valor se
+# lleva a la escala del Excel con la recta de la variable ajustada en el resto de la muestra.
+MESES_2026 = ("2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01")
+RECONSTRUIDOS = {"EPU (Z)": MESES_2026, **{termino: MESES_2026 for termino in (
+    "(Z) GT 'incertidumbre'", "(Z) GT 'que va a pasar'", "(Z) GT 'ansiedad'", "(Z) GT 'estres'", "(Z) GT 'panico'",
+    "(Z) GT 'nervios'", "(Z) GT 'ataque de panico'", "(Z) GT 'conseguir trabajo'", "(Z) GT 'que estudiar'",
+    "(Z) GT 'comprar dolares'", "(Z) GT 'corralito'", "(Z) GT 'devaluacion'")}}
 # Un mes nuevo con una variable estandarizada más extrema que esto es casi seguro un error de carga.
 Z_MAXIMO = 10.0
 
@@ -192,7 +196,6 @@ def reanclar(variables: pd.DataFrame, parametros: dict, r2_minimo: float = R2_MI
         columna = _columna_nueva(variables, variable)
         if columna is not None:
             comun = pd.concat([nuevo[columna].rename("x"), ref[variable].rename("y")], axis=1).dropna()
-            comun = comun.drop(pd.to_datetime(EXCLUIR_DEL_AJUSTE.get(variable, ())), errors="ignore")
         if columna is None or len(comun) < 24:
             # Sin datos nuevos de la variable: queda la muestra del documento y los meses nuevos no salen.
             if variable in VARIABLES and sin_datos == "error":
@@ -248,10 +251,19 @@ def leer(ruta: Path) -> pd.DataFrame:
     return calcular(reanclar(leer_variables(ruta), parametros), parametros)
 
 
+def _porcentaje(valor: float) -> str:
+    return f"{valor:.1f}".replace(".", ",")
+
+
 def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
+    parametros = cargar_parametros()
+    varianza = {v: _porcentaje(p["varianza_pc1_pct"]) for v, p in parametros["versiones"].items()}
+    publicado = calcular(referencia(parametros), parametros)[list(COLUMNA_INDICE.values())].dropna()
+    correlacion = {v: f"{publicado[COLUMNA_INDICE['principal']].corr(publicado[COLUMNA_INDICE[v]]):.3f}".replace(".", ",")
+                   for v in ("reducida", "gt")}
     comun = (" Primer componente principal de variables mensuales estandarizadas, con los pesos y la normalización "
-             "estimados en la muestra 2004-01 a 2026-04 y congelados: la historia es la del documento y los meses "
-             "nuevos se calculan con los mismos parámetros.")
+             "estimados en la muestra 2004-01 a 2026-04 y congelados: los meses nuevos se calculan con los mismos "
+             "parámetros. Los datos de EPU y Google Trends de 2026 se reconstruyeron desde su fuente.")
     principal = VERSIONES["principal"]
     definiciones = [
         ("incertidumbre-z-m", COLUMNA_INDICE["principal"], "Índice de incertidumbre multidimensional",
@@ -259,17 +271,17 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
          "Resume quince variables de cinco dimensiones: condiciones macroeconómicas, tensión cambiaria, volatilidad "
          "financiera, confianza e incertidumbre de política, y búsquedas en Google sobre incertidumbre y decisiones "
          "económicas. Más alto, más incertidumbre; media 0 y desvío 1 en la muestra. El primer componente explica el "
-         "38,8 % de la varianza."),
+         f"{varianza['principal']} % de la varianza."),
         ("incertidumbre-reducido-z-m", COLUMNA_INDICE["reducida"], "Índice de incertidumbre multidimensional, versión reducida",
          "Desvíos estándar",
          "Versión con diez variables: sin VIX, riesgo país y su volatilidad, EPU ni volatilidad del MERVAL. Correlación "
-         "de 0,988 con el índice principal."),
+         f"de {correlacion['reducida']} con el índice principal."),
         ("incertidumbre-gt-z-m", COLUMNA_INDICE["gt"], "Índice de incertidumbre multidimensional, versión Google Trends",
          "Desvíos estándar",
          "Primer componente principal de doce búsquedas en Google en la Argentina (" +
-         ", ".join(nombre for nombre, _ in VARIABLES_GT.values()) + "), cada una estandarizada; explica el 60,4 % de "
-         "su varianza y tiene una correlación de 0,81 con el índice principal. No está en el documento: es una versión "
-         "del Excel de trabajo de los autores."),
+         ", ".join(nombre for nombre, _ in VARIABLES_GT.values()) + f"), cada una estandarizada; explica el {varianza['gt']} % "
+         f"de su varianza y tiene una correlación de {correlacion['gt']} con el índice principal. No está en el documento: "
+         "es una versión del Excel de trabajo de los autores."),
     ]
     definiciones += [
         (f"incertidumbre-contribucion-{VARIABLES[v][1]}-m", columna_contribucion(v),
@@ -280,7 +292,8 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
     ]
     filas = []
     comun_gt = (" Primer componente principal de los doce términos estandarizados, con los pesos y la normalización "
-                "estimados en su muestra (2004-01 a 2025-12) y congelados para los meses nuevos.")
+                "estimados en la muestra 2004-01 a 2026-04 y congelados para los meses nuevos. Los datos de Google "
+                "Trends de 2026 se reconstruyeron desde su fuente.")
     for id_serie, columna, nombre, unidad, descripcion in definiciones:
         if columna not in datos.columns:
             continue
@@ -295,15 +308,37 @@ def filas_indice(datos: pd.DataFrame) -> pd.DataFrame:
             "Catálogo ID": "iiep-series-macro", "Dataset ID": "incertidumbre-multidimensional",
             "Título dataset": "Índice de incertidumbre multidimensional", "Tema dataset": "Incertidumbre",
             "Responsable dataset": f"IIEP-UBA-CONICET ({AUTORES})",
-            "Fuente de valores": "Variables procesadas de los autores (semilla) y parámetros congelados del documento",
+            "Fuente de valores": "Variables procesadas de los autores y de sus fuentes, con parámetros congelados",
             "Fecha inicio": valores["fecha"].min(), "Fecha fin": valores["fecha"].max(), "Estado": "VIGENTE",
             "Institución": "IIEP", "Área": "Incertidumbre", "Tema": "Mercados financieros",
         })
     return pd.DataFrame(filas)
 
 
-def congelar(ruta: Path) -> dict:
-    """Una sola vez, con el Excel del documento: los parámetros y la muestra, verificados contra sus hojas PCA."""
+def reconstruir(muestra: pd.DataFrame, fuentes: pd.DataFrame, r2_minimo: float = R2_MINIMO) -> pd.DataFrame:
+    """La muestra con los datos de ``RECONSTRUIDOS`` rehechos desde la fuente, en la escala del Excel (recta
+    ajustada en los demás meses de la muestra)."""
+    salida = muestra.set_index("fecha").copy()
+    nuevo = fuentes.set_index("fecha")
+    for variable, meses in RECONSTRUIDOS.items():
+        meses = pd.to_datetime(list(meses))
+        columna = _columna_nueva(fuentes, variable)
+        if columna is None or nuevo[columna].reindex(meses).isna().any():
+            raise ValueError(f"{variable}: la fuente no trae {', '.join(f'{m:%Y-%m}' for m in meses)}")
+        comun = pd.concat([nuevo[columna].rename("x"), salida[variable].rename("y")], axis=1).dropna()
+        comun = comun.drop(meses, errors="ignore")
+        pendiente, ordenada = np.polyfit(comun["x"], comun["y"], 1)
+        residuo = comun["y"] - (ordenada + pendiente * comun["x"])
+        r2 = 1 - residuo.var() / comun["y"].var()
+        if r2 < r2_minimo or pendiente <= 0:
+            raise ValueError(f"{variable}: la fuente no es la serie del Excel (R² {r2:.6f})")
+        salida.loc[meses, variable] = ordenada + pendiente * nuevo[columna].reindex(meses)
+    return salida.reset_index()
+
+
+def congelar(ruta: Path, fuentes: pd.DataFrame) -> dict:
+    """Una sola vez, con el Excel del documento y las variables rehechas desde la fuente: verifica que el Excel
+    reproduce sus hojas PCA, reconstruye ``RECONSTRUIDOS`` y estima las tres versiones en toda la muestra."""
     variables = leer_variables(ruta)
     hojas = {"principal": "PCA 15var", "reducida": "PCA Redux", "gt": "PCA GT"}
     publicados = {}
@@ -314,38 +349,57 @@ def congelar(ruta: Path) -> dict:
     meses = publicados["principal"].index
     if not meses.equals(publicados["reducida"].index):
         raise ValueError("Las hojas PCA 15var y PCA Redux no tienen los mismos meses")
-    todos = meses.union(publicados["gt"].index)
-    muestra = variables[variables["fecha"].isin(todos)].reset_index(drop=True)
-    versiones = {}
-    for version, columnas in VERSIONES.items():
-        propia = muestra[muestra["fecha"].isin(publicados[version].index)]
-        if len(propia) != len(publicados[version]) or propia[columnas].isna().any().any():
-            raise ValueError(f"La muestra de la versión {version} no tiene todas sus variables en todos sus meses")
-        versiones[version] = congelar_version(propia, columnas)
-    referencia_datos = muestra[["fecha"]].copy()
-    for variable in TODAS:
-        usan = [v for v, columnas in VERSIONES.items() if variable in columnas]
-        en_muestra = muestra["fecha"].isin(set().union(*(set(publicados[v].index) for v in usan)))
-        referencia_datos[variable] = muestra[variable].where(en_muestra)
-    parametros = {
-        "documento": DOCUMENTO,
-        "muestra": {"desde": f"{meses.min():%Y-%m}", "hasta": f"{meses.max():%Y-%m}", "meses": len(meses)},
-        "versiones": versiones,
-        "referencia": {"fecha": [f"{f:%Y-%m-%d}" for f in referencia_datos["fecha"]],
-                       **{v: [None if pd.isna(x) else float(x) for x in referencia_datos[v]] for v in TODAS}},
-        "publicado": {version: {"fecha": [f"{f:%Y-%m-%d}" for f in serie.index], "z": serie.tolist()}
-                      for version, serie in publicados.items()},
-    }
-    calculado = calcular(referencia(parametros), parametros).set_index("fecha")
+    muestra = variables[variables["fecha"].isin(meses.union(publicados["gt"].index))].reset_index(drop=True)
+
+    def estimar(datos: pd.DataFrame, meses_version: dict) -> tuple[dict, pd.DataFrame]:
+        versiones = {}
+        for version, columnas in VERSIONES.items():
+            propia = datos[datos["fecha"].isin(meses_version[version])]
+            if len(propia) != len(meses_version[version]) or propia[columnas].isna().any().any():
+                raise ValueError(f"La muestra de la versión {version} no tiene todas sus variables en todos sus meses")
+            versiones[version] = congelar_version(propia, columnas)
+        referencia_datos = datos[["fecha"]].copy()
+        for variable in TODAS:
+            usan = [v for v, columnas in VERSIONES.items() if variable in columnas]
+            referencia_datos[variable] = datos[variable].where(
+                datos["fecha"].isin(set().union(*(set(meses_version[v]) for v in usan))))
+        return versiones, referencia_datos
+
+    def armar(versiones: dict, referencia_datos: pd.DataFrame) -> dict:
+        return {
+            "versiones": versiones,
+            "referencia": {"fecha": [f"{f:%Y-%m-%d}" for f in referencia_datos["fecha"]],
+                           **{v: [None if pd.isna(x) else float(x) for x in referencia_datos[v]] for v in TODAS}},
+        }
+
+    # 1. El Excel, tal cual, reproduce las hojas PCA del documento: así se sabe que se lo leyó bien.
+    del_documento = armar(*estimar(muestra, {v: serie.index for v, serie in publicados.items()}))
+    calculado = calcular(referencia(del_documento), del_documento).set_index("fecha")
     for version, serie in publicados.items():
         diferencia = (calculado[COLUMNA_INDICE[version]].reindex(serie.index) - serie).abs().max()
         if diferencia > 1e-9:
             raise ValueError(f"La versión {version} no reproduce la hoja {hojas[version]} (diferencia {diferencia})")
+    # 2. Con EPU y Google Trends de 2026 reconstruidos, las tres versiones se estiman en toda la muestra.
+    parametros = {
+        "documento": DOCUMENTO,
+        "muestra": {"desde": f"{meses.min():%Y-%m}", "hasta": f"{meses.max():%Y-%m}", "meses": len(meses)},
+        "reconstruidos": {v: [m[:7] for m in meses_v] for v, meses_v in RECONSTRUIDOS.items()},
+        **armar(*estimar(reconstruir(muestra, fuentes), {v: meses for v in VERSIONES})),
+        "estimacion_del_excel": {
+            version: {clave: p[clave] for clave in ("variables", "coeficientes", "varianza_pc1_pct")}
+            for version, p in del_documento["versiones"].items()},
+    }
+    calculado = calcular(referencia(parametros), parametros).set_index("fecha")
+    parametros["publicado"] = {
+        version: {"fecha": [f"{f:%Y-%m-%d}" for f in serie.index], "z": serie.tolist()}
+        for version, serie in ((v, calculado[COLUMNA_INDICE[v]].dropna()) for v in VERSIONES)}
     return parametros
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 3 or sys.argv[1] != "congelar":
         sys.exit("Uso: python -m scrapers.semilla_IIEP_incertidumbre congelar <Variables Incertidumbre.xlsx>")
-    PARAMETROS.write_text(json.dumps(congelar(Path(sys.argv[2])), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    from scrapers.iiep_incertidumbre_fuentes import variables as variables_de_la_fuente
+    congelado = congelar(Path(sys.argv[2]), variables_de_la_fuente(refrescar=False))
+    PARAMETROS.write_text(json.dumps(congelado, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"Escrito {PARAMETROS}")

@@ -25,8 +25,11 @@ Fuentes (las de la hoja «Índice Fuentes»):
 - Google Trends: hasta 2025-12, los niveles del Excel (congelados); después, el endpoint de la web, un
   término por consulta, geo AR, desde 2004-01, llevado a la escala del Excel con la razón de los últimos
   60 meses en común (``tools.incertidumbre.empalmarTrends``). Se refresca a lo sumo cada ``DIAS_TRENDS``
-  días y sin el mes en curso (Trends lo marca parcial). Si Google bloquea, no se insiste: se usa la
-  caché o los CSV que alguien baje a mano de trends.google.com a ``fuentes_BD/IIEP/Incertidumbre/trends_manual/``.
+  días y sin el mes en curso (Trends lo marca parcial), un término cada ``PAUSA_TRENDS`` segundos, con
+  reintentos espaciados ante un 429, un 5xx o un corte de red. Si Google bloquea, no se insiste: se corta,
+  se usa la caché (o los CSV que alguien baje a mano de trends.google.com a
+  ``fuentes_BD/IIEP/Incertidumbre/trends_manual/``) y no se le vuelve a pedir por ``HORAS_PAUSA_TRENDS``
+  horas; la corrida siguiente sigue con los términos que faltan.
 
 Si una fuente falla y no hay caché, sus columnas quedan vacías y se imprime un AVISO: el resto sale igual.
 """
@@ -35,6 +38,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import email.utils
 import io
 import json
 import re
@@ -77,7 +81,12 @@ URL_TRENDS_SERIE = "https://trends.google.com/trends/api/widgetdata/multiline"
 DESDE_AMBITO = dt.date(2001, 1, 1)
 DESDE_MERVAL_NUEVO = pd.Timestamp("2026-07-01")
 DIAS_TRENDS = 7
-PAUSA_TRENDS = 65
+PAUSA_TRENDS = 65  # segundos entre un término y el siguiente
+PAUSA_WIDGET_TRENDS = 5  # segundos entre un pedido y el siguiente dentro de un mismo término
+INTENTOS_TRENDS = 4  # pedidos por URL ante un 429, un 5xx o un corte de red
+ESPERA_TRENDS = 60  # primera espera de un reintento; después se duplica (60, 120, 240 s)
+TOPE_ESPERA_TRENDS = 600  # ninguna espera pasa de diez minutos; si Google pide más, se corta
+HORAS_PAUSA_TRENDS = 6  # tras un bloqueo no se le pide a Google antes de esto (o de lo que pida Retry-After)
 VALOR_MENOR_A_1 = 0.5
 
 # Columna de «Variables Procesadas» que corresponde a cada variable.
@@ -91,7 +100,14 @@ COLUMNAS_GT = {termino: f"GT '{termino}'" for termino in inc.TERMINOS_GT}
 
 
 class BloqueoTrends(RuntimeError):
-    """Google Trends respondió con un bloqueo (429, captcha o «unusual traffic»). No se esquiva."""
+    """Google Trends respondió con un bloqueo (429 que sigue, captcha o «unusual traffic»). No se esquiva.
+
+    ``espera``: los segundos que pidió Google en ``Retry-After``, si los pidió.
+    """
+
+    def __init__(self, mensaje: str, espera: float | None = None) -> None:
+        super().__init__(mensaje)
+        self.espera = espera
 
 
 # ----------------------------------------------------------------------------- descarga
@@ -386,26 +402,64 @@ def _jsonTrends(texto: str) -> dict:
     return json.loads(texto[texto.index("{"):])
 
 
+def _retryAfter(respuesta: requests.Response) -> float | None:
+    """Los segundos que pide ``Retry-After`` (en segundos o como fecha HTTP), o None si no lo trae."""
+    valor = respuesta.headers.get("Retry-After", "").strip()
+    if not valor:
+        return None
+    if valor.isdigit():
+        return float(valor)
+    try:
+        fecha = email.utils.parsedate_to_datetime(valor)
+    except (TypeError, ValueError):
+        return None
+    if fecha.tzinfo is None:
+        fecha = fecha.replace(tzinfo=dt.timezone.utc)
+    return max(0.0, (fecha - dt.datetime.now(dt.timezone.utc)).total_seconds())
+
+
 def _pedirTrends(sesion: requests.Session, url: str, params: dict | None) -> requests.Response:
-    """GET con reintentos espaciados (60, 120 y 240 s) solo ante errores transitorios; un bloqueo no se reintenta."""
-    espera = 60
-    for intento in range(4):
+    """GET con hasta ``INTENTOS_TRENDS`` pedidos ante un 429, un 5xx o un corte de red.
+
+    Entre pedidos espera ``ESPERA_TRENDS`` segundos y el doble cada vez, sin pasar de
+    ``TOPE_ESPERA_TRENDS``; ante un 429, al menos lo que pida ``Retry-After``. Es un bloqueo, y no se
+    reintenta: un captcha o «unusual traffic», un 429 que pide esperar más que el tope y un 429 que sigue
+    en el último intento (o que termina en un corte: Google a veces cierra la conexión tras varios 429).
+    Un corte de red o un 5xx que siguen en el último intento, sin un 429 antes, se propagan.
+    """
+    hubo429 = False
+    for intento in range(1, INTENTOS_TRENDS + 1):
+        espera = min(ESPERA_TRENDS * 2 ** (intento - 1), TOPE_ESPERA_TRENDS)
+        ultimo = intento == INTENTOS_TRENDS
         try:
             respuesta = sesion.get(url, params=params, timeout=(20, 60))
-        except (requests.Timeout, requests.ConnectionError):
-            if intento == 3:
+        except (requests.Timeout, requests.ConnectionError) as error:
+            if ultimo and hubo429:
+                raise BloqueoTrends(f"corte de conexión después de un 429 ({error})") from error
+            if ultimo:
                 raise
+            motivo = type(error).__name__
         else:
             texto = respuesta.text[:3000].lower()
-            if respuesta.status_code == 429 or "unusual traffic" in texto or "captcha" in texto \
-                    or "/sorry/" in respuesta.url:
-                raise BloqueoTrends(f"HTTP {respuesta.status_code} a las {dt.datetime.now():%Y-%m-%d %H:%M}: "
-                                    f"{respuesta.text[:300]!r}")
-            if respuesta.status_code < 500 or intento == 3:
+            cuando = f"HTTP {respuesta.status_code} a las {dt.datetime.now():%Y-%m-%d %H:%M}"
+            if "unusual traffic" in texto or "captcha" in texto or "/sorry/" in respuesta.url:
+                raise BloqueoTrends(f"{cuando}: {respuesta.text[:300]!r}")
+            if respuesta.status_code == 429:
+                hubo429 = True
+                pedida = _retryAfter(respuesta)
+                if pedida is not None and pedida > TOPE_ESPERA_TRENDS:
+                    raise BloqueoTrends(f"{cuando}, pide esperar {pedida:.0f} s", pedida)
+                if ultimo:
+                    raise BloqueoTrends(f"{cuando}, tras {INTENTOS_TRENDS} intentos", pedida)
+                espera = max(espera, pedida or 0.0)
+                motivo = "HTTP 429" + (f" (Retry-After {pedida:.0f} s)" if pedida is not None else "")
+            elif respuesta.status_code >= 500 and not ultimo:
+                motivo = f"HTTP {respuesta.status_code}"
+            else:
                 respuesta.raise_for_status()
                 return respuesta
+        print(f"Google Trends: {motivo}; reintento {intento} de {INTENTOS_TRENDS - 1} en {espera:.0f} s")
         time.sleep(espera)
-        espera *= 2
     raise RuntimeError("inalcanzable")
 
 
@@ -424,10 +478,13 @@ def bajarTermino(sesion: requests.Session, termino: str) -> pd.Series:
     explorar = _jsonTrends(_pedirTrends(sesion, URL_TRENDS_EXPLORE,
                                         {"hl": "es-AR", "tz": "180", "req": json.dumps(pedido)}).text)
     widget = next(w for w in explorar["widgets"] if w.get("id") == "TIMESERIES")
-    time.sleep(2)
+    time.sleep(PAUSA_WIDGET_TRENDS)
     texto = _pedirTrends(sesion, URL_TRENDS_SERIE, {"hl": "es-AR", "tz": "180", "token": widget["token"],
                                                     "req": json.dumps(widget["request"], separators=(",", ":"))}).text
-    return parsearTrends(texto, termino)
+    serie = parsearTrends(texto, termino)
+    if serie.dropna().empty:
+        raise ValueError("la respuesta no trae meses")
+    return serie
 
 
 def leerCsvTrends(texto: str) -> pd.Series:
@@ -450,37 +507,82 @@ def leerCsvTrends(texto: str) -> pd.Series:
     return serie[serie.index < pd.Timestamp(dt.date.today().replace(day=1))]  # el CSV no marca el mes parcial
 
 
+def _rutaTrends(termino: str) -> Path:
+    return CARPETA / "trends" / f"{termino.replace(' ', '_')}.csv"
+
+
+def _pausaTrends() -> dt.datetime | None:
+    """Hasta cuándo no se le pide a Google tras el último bloqueo (``trends/bloqueo.txt``), o None."""
+    try:
+        primera = (CARPETA / "trends" / "bloqueo.txt").read_text(encoding="utf-8").split("\t", 1)[0]
+        return dt.datetime.fromisoformat(primera.strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _bajarPendientes(pendientes: list[str]) -> None:
+    """Baja los términos de ``pendientes`` en orden, uno cada ``PAUSA_TRENDS`` segundos, y guarda cada uno
+    apenas llega: si Google corta, lo bajado queda y la corrida siguiente sigue con el resto.
+
+    Ante un bloqueo, o una falla de red que sigue después de los reintentos, corta: los que faltan
+    quedan con la copia anterior. Un bloqueo anota en ``bloqueo.txt`` hasta cuándo no se le vuelve a pedir.
+    """
+    carpeta = CARPETA / "trends"
+    bajados = 0
+    termino = pendientes[0]
+    with requests.Session() as sesion:
+        sesion.headers.update(AGENTE)  # siempre el mismo agente: no se cambia ni se rota la identidad
+        try:
+            _pedirTrends(sesion, URL_TRENDS_INICIO, None)
+            for i, termino in enumerate(pendientes):
+                time.sleep(PAUSA_TRENDS if i else PAUSA_WIDGET_TRENDS)
+                try:
+                    serie = bajarTermino(sesion, termino)
+                except (ValueError, KeyError, StopIteration) as error:
+                    print(f"AVISO incertidumbre: Google Trends respondió algo inesperado para «{termino}» "
+                          f"({error}); se usa la copia anterior")
+                    continue
+                ruta = _rutaTrends(termino)
+                temporal = ruta.with_name("." + ruta.name + ".parcial")
+                serie.to_csv(temporal)
+                temporal.replace(ruta)
+                bajados += 1
+        except BloqueoTrends as error:
+            hasta = dt.datetime.now() + max(dt.timedelta(hours=HORAS_PAUSA_TRENDS),
+                                            dt.timedelta(seconds=error.espera or 0))
+            (carpeta / "bloqueo.txt").write_text(f"{hasta:%Y-%m-%dT%H:%M}\t{termino}\t{error}\n", encoding="utf-8")
+            print(f"AVISO incertidumbre: Google Trends bloqueó en «{termino}» ({error}). Se bajaron {bajados} de "
+                  f"{len(pendientes)} términos; los demás quedan con la copia anterior y se vuelven a pedir desde "
+                  f"el {hasta:%d/%m %H:%M}. Para completar a mano, bajar los CSV de trends.google.com a "
+                  f"{CARPETA / 'trends_manual'}")
+            return
+        except requests.RequestException as error:
+            print(f"AVISO incertidumbre: falló Google Trends en «{termino}» ({error}). Se bajaron {bajados} de "
+                  f"{len(pendientes)} términos; los demás quedan con la copia anterior hasta la próxima corrida")
+            return
+    (carpeta / "bloqueo.txt").unlink(missing_ok=True)
+
+
 def googleTrends(refrescar: bool = True) -> pd.DataFrame:
-    """Los doce términos: la caché si es más nueva que ``DIAS_TRENDS`` días; si no, la descarga, a ritmo
-    bajo. Ante un bloqueo se queda con la caché y lo anota. Un CSV de ``trends_manual/`` reemplaza la
-    copia de la API de su término si es más nuevo que ella."""
+    """Los doce términos: la caché de cada uno si es más nueva que ``DIAS_TRENDS`` días; los demás se bajan a
+    ritmo bajo (``_bajarPendientes``), salvo durante la pausa que sigue a un bloqueo. Un CSV de
+    ``trends_manual/`` reemplaza la copia de la API de su término si es más nuevo que ella."""
     carpeta = CARPETA / "trends"
     carpeta.mkdir(parents=True, exist_ok=True)
+    ahora = dt.datetime.now()
+    pendientes = [t for t in inc.TERMINOS_GT if not _rutaTrends(t).is_file() or ahora
+                  - dt.datetime.fromtimestamp(_rutaTrends(t).stat().st_mtime) >= dt.timedelta(days=DIAS_TRENDS)]
+    if refrescar and pendientes:
+        pausa = _pausaTrends()
+        if pausa is not None and ahora < pausa:
+            print(f"AVISO incertidumbre: Google Trends bloqueó hace poco y no se le pide hasta el "
+                  f"{pausa:%d/%m %H:%M}; {len(pendientes)} términos siguen con la copia anterior")
+        else:
+            _bajarPendientes(pendientes)
     columnas: dict[str, pd.Series] = {}
-    sesion: requests.Session | None = None
-    bloqueado = False
     for termino in inc.TERMINOS_GT:
-        ruta = carpeta / f"{termino.replace(' ', '_')}.csv"
-        vigente = ruta.is_file() and (dt.datetime.now() - dt.datetime.fromtimestamp(ruta.stat().st_mtime)
-                                      < dt.timedelta(days=DIAS_TRENDS))
-        if refrescar and not vigente and not bloqueado:
-            try:
-                if sesion is None:
-                    sesion = requests.Session()
-                    sesion.headers.update(AGENTE)
-                    _pedirTrends(sesion, URL_TRENDS_INICIO, None)
-                else:
-                    time.sleep(PAUSA_TRENDS)
-                bajarTermino(sesion, termino).to_csv(ruta)
-            except BloqueoTrends as error:
-                bloqueado = True
-                (carpeta / "bloqueo.txt").write_text(f"{termino}\t{error}\n", encoding="utf-8")
-                print(f"AVISO incertidumbre: Google Trends bloqueó ({error}); se usa la copia anterior. "
-                      f"Para completar a mano, bajar los CSV de trends.google.com a {CARPETA / 'trends_manual'}")
-            except (requests.RequestException, ValueError, KeyError, StopIteration) as error:
-                print(f"AVISO incertidumbre: falló Google Trends para «{termino}» ({error}); se usa la copia anterior")
-        if ruta.is_file():
-            columnas[termino] = pd.read_csv(ruta, index_col=0, parse_dates=True).iloc[:, 0]
+        if _rutaTrends(termino).is_file():
+            columnas[termino] = pd.read_csv(_rutaTrends(termino), index_col=0, parse_dates=True).iloc[:, 0]
     manual = CARPETA / "trends_manual"
     if manual.is_dir():
         for archivo in sorted(manual.glob("*.csv")):
@@ -492,7 +594,7 @@ def googleTrends(refrescar: bool = True) -> pd.DataFrame:
             if serie.name not in inc.TERMINOS_GT:
                 print(f"AVISO incertidumbre: {archivo.name} trae «{serie.name}», que no es un término del índice")
                 continue
-            api = carpeta / f"{serie.name.replace(' ', '_')}.csv"
+            api = _rutaTrends(serie.name)
             if not api.is_file() or archivo.stat().st_mtime > api.stat().st_mtime:
                 columnas[serie.name] = serie
     return pd.DataFrame(columnas)

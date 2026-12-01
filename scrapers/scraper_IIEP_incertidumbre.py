@@ -5,8 +5,8 @@ Las quince variables (y los doce términos de Google Trends de la versión GT) l
 baja (Ámbito, BCRA, INDEC, FRED), lo lee de la base, y lo demás lo baja a
 ``fuentes_BD/IIEP/Incertidumbre/``. Acá cada variable se lleva a la escala de la muestra
 del documento con una recta ajustada en los meses en común, y el índice se calcula con los
-parámetros congelados de ``semilla_IIEP_incertidumbre.json``. Así la historia es la del documento
-y los meses nuevos usan sus mismos pesos.
+parámetros congelados de ``semilla_IIEP_incertidumbre.json``. Así la historia no cambia y los
+meses nuevos usan sus mismos pesos.
 
 Si una fuente no responde, sus meses nuevos no salen (con un AVISO) y el índice queda en su último
 mes completo; lo ya publicado no se borra. Si una variable rehecha desde la fuente no se parece a la

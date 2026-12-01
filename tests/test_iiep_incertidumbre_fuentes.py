@@ -1,10 +1,14 @@
+import datetime as dt
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import pandas as pd
+import requests
 
 from scrapers import iiep_incertidumbre_fuentes as fuentes
 from tools import incertidumbre as inc
@@ -196,6 +200,147 @@ class DescargaTests(unittest.TestCase):
             self.assertEqual(len(fuentes.variables(mes_en_curso=True)), 2)
         finally:
             fuentes.insumos, fuentes.calcular = originales
+
+
+def _respuesta(estado: int = 200, texto: str = "", url: str = "https://trends.google.com/x",
+               cabeceras: dict | None = None) -> requests.Response:
+    respuesta = requests.Response()
+    respuesta.status_code, respuesta._content, respuesta.url = estado, texto.encode(), url
+    respuesta.headers.update(cabeceras or {})
+    return respuesta
+
+
+class SesionFalsa:
+    """Responde según la URL con lo que diga ``responder(url, params)``; anota cada pedido."""
+
+    def __init__(self, responder) -> None:
+        self.responder, self.pedidos, self.headers = responder, [], {}
+
+    def __enter__(self) -> "SesionFalsa":
+        return self
+
+    def __exit__(self, *_) -> None:
+        pass
+
+    def get(self, url: str, params=None, timeout=None) -> requests.Response:
+        self.pedidos.append((url, params))
+        resultado = self.responder(url, params)
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+
+def _serieTrends(valor: int) -> str:
+    return ")]}',\n" + json.dumps({"default": {"timelineData": [
+        {"time": "1072915200", "value": [valor], "formattedValue": [str(valor)]},
+        {"time": "1075593600", "value": [valor + 1], "formattedValue": [str(valor + 1)]}]}})
+
+
+class TrendsDescargaTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.esperas: list[float] = []
+        parches = [mock.patch.object(fuentes.time, "sleep", self.esperas.append),
+                   mock.patch.object(fuentes, "CARPETA", Path(tempfile.mkdtemp())),
+                   mock.patch("builtins.print")]
+        for parche in parches:
+            parche.start()
+            self.addCleanup(parche.stop)
+
+    def _pedir(self, *respuestas) -> tuple[requests.Response | None, SesionFalsa]:
+        cola = list(respuestas)
+        sesion = SesionFalsa(lambda url, params: cola.pop(0))
+        return fuentes._pedirTrends(sesion, fuentes.URL_TRENDS_SERIE, None), sesion
+
+    def test_reintenta_5xx_y_cortes_con_espera_creciente_y_tope(self) -> None:
+        with mock.patch.object(fuentes, "TOPE_ESPERA_TRENDS", 100):
+            respuesta, sesion = self._pedir(requests.ConnectionError("corte"), _respuesta(503),
+                                            requests.Timeout("lento"), _respuesta(200, "ok"))
+        self.assertEqual(respuesta.text, "ok")
+        self.assertEqual(len(sesion.pedidos), 4)
+        self.assertEqual(self.esperas, [60, 100, 100])
+
+    def test_429_respeta_retry_after(self) -> None:
+        respuesta, _ = self._pedir(_respuesta(429, cabeceras={"Retry-After": "90"}), _respuesta(429),
+                                   _respuesta(200, "ok"))
+        self.assertEqual(respuesta.text, "ok")
+        self.assertEqual(self.esperas, [90, 120])
+
+    def test_429_que_sigue_o_que_pide_mas_que_el_tope_es_bloqueo(self) -> None:
+        with self.assertRaises(fuentes.BloqueoTrends):
+            self._pedir(*[_respuesta(429)] * fuentes.INTENTOS_TRENDS)
+        self.assertEqual(self.esperas, [60, 120, 240])
+        self.esperas.clear()
+        with self.assertRaises(fuentes.BloqueoTrends) as contexto:
+            self._pedir(_respuesta(429, cabeceras={"Retry-After": "3600"}))
+        self.assertEqual(contexto.exception.espera, 3600)
+        self.assertEqual(self.esperas, [])
+
+    def test_429_que_termina_en_corte_es_bloqueo(self) -> None:
+        # Lo que pasó en la medición real: tres 429 y Google cerró la conexión.
+        with self.assertRaises(fuentes.BloqueoTrends):
+            self._pedir(*[_respuesta(429)] * (fuentes.INTENTOS_TRENDS - 1), requests.ConnectionError("cerrada"))
+
+    def test_captcha_es_bloqueo_sin_reintento(self) -> None:
+        with self.assertRaises(fuentes.BloqueoTrends):
+            self._pedir(_respuesta(200, url="https://www.google.com/sorry/index?continue=x"))
+        self.assertEqual(self.esperas, [])
+
+    def _trends(self, bloquear_en: str | None = None) -> tuple[pd.DataFrame, SesionFalsa]:
+        """Una corrida de ``googleTrends`` contra Google falso: bloquea el «explore» de ``bloquear_en``."""
+        def responder(url: str, params: dict | None) -> requests.Response:
+            if url == fuentes.URL_TRENDS_EXPLORE:
+                termino = json.loads(params["req"])["comparisonItem"][0]["keyword"]
+                if termino == bloquear_en:
+                    return _respuesta(429)
+                return _respuesta(200, ")]}'\n" + json.dumps({"widgets": [
+                    {"id": "TIMESERIES", "token": "t", "request": {"termino": termino}}]}))
+            if url == fuentes.URL_TRENDS_SERIE:
+                return _respuesta(200, _serieTrends(len(json.loads(params["req"])["termino"])))
+            return _respuesta(200, "<html></html>")
+        sesion = SesionFalsa(responder)
+        with mock.patch.object(fuentes.requests, "Session", lambda: sesion):
+            return fuentes.googleTrends(), sesion
+
+    @staticmethod
+    def _terminosPedidos(sesion: SesionFalsa) -> list[str]:
+        return [json.loads(p["req"])["comparisonItem"][0]["keyword"]
+                for url, p in sesion.pedidos if url == fuentes.URL_TRENDS_EXPLORE]
+
+    def test_un_bloqueo_corta_guarda_lo_bajado_y_la_corrida_siguiente_sigue(self) -> None:
+        terminos = list(inc.TERMINOS_GT)
+        tabla, sesion = self._trends(bloquear_en=terminos[2])
+        self.assertEqual(list(tabla.columns), terminos[:2])
+        self.assertEqual(self._terminosPedidos(sesion), terminos[:2] + [terminos[2]] * fuentes.INTENTOS_TRENDS)
+        self.assertEqual(self.esperas[1], fuentes.PAUSA_WIDGET_TRENDS)
+        self.assertIn(fuentes.PAUSA_TRENDS, self.esperas)
+        bloqueo = fuentes.CARPETA / "trends" / "bloqueo.txt"
+        self.assertGreater(fuentes._pausaTrends(), dt.datetime.now() + dt.timedelta(hours=5))
+        # Durante la pausa no se le pide nada a Google.
+        tabla, sesion = self._trends()
+        self.assertEqual(sesion.pedidos, [])
+        self.assertEqual(list(tabla.columns), terminos[:2])
+        # Pasada la pausa, se piden sólo los que faltan; al completar se borra la marca.
+        bloqueo.write_text("2000-01-01T00:00\tx\ty\n", encoding="utf-8")
+        tabla, sesion = self._trends()
+        self.assertEqual(self._terminosPedidos(sesion), terminos[2:])
+        self.assertEqual(list(tabla.columns), terminos)
+        self.assertFalse(bloqueo.exists())
+        # Con todo vigente, ni se abre la sesión.
+        tabla, sesion = self._trends()
+        self.assertEqual(sesion.pedidos, [])
+        self.assertEqual(tabla.shape, (2, len(terminos)))
+
+    def test_falla_de_red_corta_sin_pausa_y_sin_pisar_la_copia(self) -> None:
+        ruta = fuentes._rutaTrends(inc.TERMINOS_GT[0])
+        ruta.parent.mkdir(parents=True)
+        ruta.write_text("fecha,x\n2004-01-01,7.0\n", encoding="utf-8")
+        os.utime(ruta, (0, 0))  # vencida
+        sesion = SesionFalsa(lambda url, params: requests.ConnectionError("sin red"))
+        with mock.patch.object(fuentes.requests, "Session", lambda: sesion):
+            tabla = fuentes.googleTrends()
+        self.assertEqual(len(sesion.pedidos), fuentes.INTENTOS_TRENDS)  # sólo la página de inicio
+        self.assertEqual(tabla.iloc[0, 0], 7.0)
+        self.assertIsNone(fuentes._pausaTrends())
 
 
 class ArmadoTests(unittest.TestCase):

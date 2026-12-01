@@ -24,7 +24,8 @@ from tools import generar_codificacion, semillas
 
 R = restriccion.COLUMNAS["r"]
 INDICE = incertidumbre.COLUMNA_INDICE["principal"]
-# Tabla tab:pca del documento: coeficientes del primer componente, redondeados a tres decimales.
+# Tabla tab:pca del documento: coeficientes del primer componente, redondeados a tres decimales. Los reproduce el
+# Excel tal cual (``estimacion_del_excel``); la estimación publicada reconstruye EPU y Google Trends de 2026.
 COEFICIENTES_DOCUMENTO = {
     "Volatilidad Blue": 0.368, "BAIBAR (Z)": 0.345, "GT (Z)": 0.335, "BADLAR (Z)": 0.322, "Incertidumbre IPC": 0.308,
     "IMV (GK - Z)": 0.307, "IPC (Z)": 0.291, "ICC (Z)": 0.286, "Volatilidad A3500": 0.270, "Brecha (Z)": 0.237,
@@ -98,6 +99,12 @@ def _parametros() -> dict:
     return incertidumbre.cargar_parametros()
 
 
+def _mes_tipico(parametros: dict, desvios: float = 0.5) -> dict:
+    """Un mes nuevo con cada variable a ``desvios`` desvíos de su media en la muestra, en su escala original."""
+    p = parametros["versiones"]["principal"]
+    return {v: m + desvios * d for v, m, d in zip(p["variables"], p["media"], p["desvio"])}
+
+
 class IncertidumbreTests(unittest.TestCase):
     def setUp(self) -> None:
         self.parametros = _parametros()
@@ -109,13 +116,27 @@ class IncertidumbreTests(unittest.TestCase):
             guardada = self.parametros["versiones"][version]
             np.testing.assert_allclose(otra["coeficientes"], guardada["coeficientes"], atol=1e-12)
         principal = self.parametros["versiones"]["principal"]
-        self.assertEqual(round(principal["varianza_pc1_pct"], 3), 38.806)
+        self.assertEqual(round(principal["varianza_pc1_pct"], 3), 41.257)
         self.assertEqual(round(self.parametros["versiones"]["reducida"]["varianza_pc1_pct"], 3), 51.971)
-        self.assertEqual(round(self.parametros["versiones"]["gt"]["varianza_pc1_pct"], 3), 60.406)
+        self.assertEqual(round(self.parametros["versiones"]["gt"]["varianza_pc1_pct"], 3), 60.035)
         self.assertEqual(self.parametros["muestra"], {"desde": "2004-01", "hasta": "2026-04", "meses": 268})
-        coeficientes = dict(zip(principal["variables"], principal["coeficientes"]))
+        # El Excel sin reconstruir da la estimación del documento (38,8 %, 52,0 % y 60,4 %).
+        excel = self.parametros["estimacion_del_excel"]
+        self.assertEqual([round(excel[v]["varianza_pc1_pct"], 3) for v in ("principal", "reducida", "gt")],
+                         [38.806, 51.971, 60.406])
+        coeficientes = dict(zip(excel["principal"]["variables"], excel["principal"]["coeficientes"]))
         for variable, valor in COEFICIENTES_DOCUMENTO.items():
             self.assertEqual(round(coeficientes[variable], 3), valor, variable)
+
+    def test_epu_y_google_trends_de_2026_reconstruidos(self) -> None:
+        reconstruidos = self.parametros["reconstruidos"]
+        self.assertEqual(set(reconstruidos), {"EPU (Z)", *incertidumbre.VARIABLES_GT})
+        muestra = self.referencia.set_index("fecha")
+        meses = pd.to_datetime(incertidumbre.MESES_2026)
+        epu = muestra.loc[meses, "EPU (Z)"]
+        historia = muestra.loc[:"2025-12-01", "EPU (Z)"]
+        self.assertTrue((epu - historia.mean()).abs().max() < 5 * historia.std())   # ya no 6,6-7,0 (corrido)
+        self.assertFalse(muestra.loc[meses, list(incertidumbre.VARIABLES_GT)].isna().any().any())
 
     def test_reproduce_el_indice_publicado(self) -> None:
         calculado = incertidumbre.calcular(self.referencia, self.parametros).set_index("fecha")
@@ -123,7 +144,7 @@ class IncertidumbreTests(unittest.TestCase):
             publicado = self.parametros["publicado"][version]
             fechas = pd.to_datetime(publicado["fecha"])
             np.testing.assert_allclose(calculado[columna].reindex(fechas), publicado["z"], atol=1e-9)
-            self.assertEqual(int(calculado[columna].notna().sum()), len(fechas))   # 268, 268 y 264 meses
+            self.assertEqual(int(calculado[columna].notna().sum()), len(fechas))   # 268 meses las tres
         contribuciones = calculado[[c for c in calculado if c.startswith("Contribución: ")]].dropna()
         self.assertEqual(contribuciones.shape, (268, 15))
         np.testing.assert_allclose(contribuciones.sum(axis=1), calculado[INDICE].dropna(), atol=1e-9)
@@ -131,7 +152,7 @@ class IncertidumbreTests(unittest.TestCase):
     def con_mes_nuevo(self, valores: dict | None = None) -> pd.DataFrame:
         """La muestra renormalizada como z sobre una historia más larga, más un mes nuevo."""
         nuevo = self.referencia.copy()
-        mes = {"fecha": pd.Timestamp("2026-05-01"), **{v: 0.5 for v in incertidumbre.VARIABLES}, **(valores or {})}
+        mes = {"fecha": pd.Timestamp("2026-05-01"), **_mes_tipico(self.parametros), **(valores or {})}
         nuevo = pd.concat([nuevo, pd.DataFrame([mes])], ignore_index=True)
         for variable in incertidumbre.VARIABLES:
             nuevo[variable] = (nuevo[variable] - 0.3) / 1.7
@@ -143,9 +164,9 @@ class IncertidumbreTests(unittest.TestCase):
         self.assertEqual(len(calculado), 269)
         base = incertidumbre.calcular(self.referencia, self.parametros).set_index("fecha")
         pd.testing.assert_frame_equal(calculado.iloc[:-1], base)
-        # El mes nuevo usa los pesos congelados: 0,5 en la escala original de cada variable.
+        # El mes nuevo usa los pesos congelados: cada variable a 0,5 desvíos de su media en la muestra.
         p = self.parametros["versiones"]["principal"]
-        z = (0.5 - np.array(p["media"])) / np.array(p["desvio"])
+        z = np.full(len(p["variables"]), 0.5)
         esperado = (z @ np.array(p["coeficientes"]) - p["media_pc1"]) / p["desvio_pc1"]
         self.assertAlmostEqual(calculado[INDICE].iloc[-1], esperado, places=9)
 
@@ -153,7 +174,7 @@ class IncertidumbreTests(unittest.TestCase):
         nuevo = self.con_mes_nuevo().drop(columns=list(incertidumbre.VARIABLES_GT))
         calculado = incertidumbre.calcular(incertidumbre.reanclar(nuevo, self.parametros), self.parametros)
         gt = calculado.set_index("fecha")[incertidumbre.COLUMNA_INDICE["gt"]].dropna()
-        self.assertEqual((len(gt), gt.index.max()), (264, pd.Timestamp("2025-12-01")))
+        self.assertEqual((len(gt), gt.index.max()), (268, pd.Timestamp("2026-04-01")))
 
     def test_nada_antes_del_comienzo_de_la_muestra(self) -> None:
         previo = {"fecha": pd.Timestamp("2003-12-01"), **{v: 0.1 for v in incertidumbre.TODAS}}
@@ -260,7 +281,7 @@ class CargaTests(unittest.TestCase):
     def test_el_scraper_diario_mantiene_la_historia_y_suma_el_mes_nuevo(self) -> None:
         parametros = _parametros()
         referencia = incertidumbre.referencia(parametros)
-        mes = {"fecha": pd.Timestamp("2026-05-01"), **{v: 0.5 for v in incertidumbre.VARIABLES}}
+        mes = {"fecha": pd.Timestamp("2026-05-01"), **_mes_tipico(parametros)}
         nuevo = pd.concat([referencia, pd.DataFrame([mes])], ignore_index=True)
         for variable in incertidumbre.TODAS:   # como si vinieran de la fuente: otra escala
             nuevo[variable] = 2.0 * nuevo[variable] + 1.0
@@ -274,7 +295,7 @@ class CargaTests(unittest.TestCase):
     def test_una_fuente_caida_no_falla_ni_borra_lo_publicado(self) -> None:
         parametros = _parametros()
         referencia = incertidumbre.referencia(parametros)
-        mes = {"fecha": pd.Timestamp("2026-05-01"), **{v: 0.5 for v in incertidumbre.VARIABLES}}
+        mes = {"fecha": pd.Timestamp("2026-05-01"), **_mes_tipico(parametros)}
         completo = pd.concat([referencia, pd.DataFrame([mes])], ignore_index=True)
         diario.procesar(completo)
         sin_vix = completo.copy()
