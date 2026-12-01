@@ -199,7 +199,7 @@ def filas_indice(serie: pd.DataFrame) -> pd.DataFrame:
             "Origen": "Instituto Interdisciplinario de Economía Política (IIEP-UBA-CONICET)",
             "Fuente": URL_EMAE, "Catálogo ID": "iiep-series-macro", "Dataset ID": "actividad-provincial",
             "Título dataset": "Actividad provincial", "Tema dataset": "Actividad económica por jurisdicción",
-            "Responsable dataset": "IIEP-UBA-CONICET",
+            "Responsable dataset": "IIEP-UBA-CONICET (Joaquín Waldman)",
             "Fuente de valores": "Cálculo propio: EMAE por letra (INDEC) desestacionalizado con X-13ARIMA-SEATS, "
                                  "ponderado por empleo provincial 2022 (OEDE/SIPA) y VAB 2004 (INDEC)",
             "Fecha inicio": valores["fecha"].min(), "Fecha fin": valores["fecha"].max(), "Estado": "VIGENTE",
