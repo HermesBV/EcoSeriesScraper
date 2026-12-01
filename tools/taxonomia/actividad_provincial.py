@@ -1,12 +1,12 @@
 """Reglas de la actividad provincial del IIEP (``iiep-actividad-provincial``).
 
     Actividad
-    └── Actividad provincial          (indicador; las 26 series cuelgan directo de él)
+    └── Actividad Provincial          (indicador; las 26 series cuelgan directo de él)
 
 Cada serie es una jurisdicción (24 provincias, con Buenos Aires partida en Partidos del GBA y Resto
 de Buenos Aires) más el agregado nacional del mismo cálculo. Son una sola serie por jurisdicción,
 así que la jurisdicción no se abre como nivel (regla 4 de ``docs/taxonomia.md``: sin niveles de un
-solo hijo) y va en el nombre: «Actividad provincial · Córdoba». El agregado nacional no es el EMAE
+solo hijo) y va en el nombre: «Actividad Provincial · Córdoba». El agregado nacional no es el EMAE
 (excluye la administración pública y pondera por valor agregado de 2004): conserva su rótulo,
 «Nacional (agregado)», y no se omite como cobertura natural.
 
@@ -21,7 +21,7 @@ from .texto import unir
 
 FUENTE = "iiep-actividad-provincial"
 TEMA = "Actividad"
-INDICADOR = "Actividad provincial"
+INDICADOR = "Actividad Provincial"
 UNIDAD = "Índice (EMAE 2004=100, ponderado por empleo provincial)"
 
 

@@ -1,6 +1,6 @@
 """Índice de restricción a la compra de dólares para atesoramiento de personas humanas (IIEP).
 
-Mira, Montes Rojas, Fernández y Toledo, «Dollars Left Untouched» (LXI Reunión Anual de la AAEP,
+Mira, Montes Rojas y Fernández, «Dollars Left Untouched» (LXI Reunión Anual de la AAEP,
 2026), anexo «Household Dollar-Purchase Restriction Index». Por mes, con las reglas vigentes el
 último día:
 
@@ -34,9 +34,9 @@ CODIGO = "iiep-restriccion"
 HOJA = "IIEP Restriccion cambiaria M"
 HOJA_EVENTOS = "IIEP Restriccion eventos"
 INICIO = pd.Timestamp("2006-01-01")
-AUTORES = "Pablo J. Mira, Gabriel Montes Rojas, Hermes Fernández y Fernando Toledo"
+AUTORES = "Pablo J. Mira, Gabriel Montes Rojas y Hermes Fernández"
 DOCUMENTO = (
-    "Mira, P. J., Montes Rojas, G., Fernández, H. y Toledo, F. (2026). «Dollars Left Untouched: Dollar-Purchase "
+    "Mira, P. J., Montes Rojas, G. y Fernández, H. (2026). «Dollars Left Untouched: Dollar-Purchase "
     "Restrictions, Real Appreciation, and Consumption Smoothing in Argentina». Documento de trabajo presentado en la "
     "LXI Reunión Anual de la Asociación Argentina de Economía Política (AAEP), Facultad de Ciencias Económicas, "
     "Universidad Nacional de Tucumán, 18 al 20 de noviembre de 2026."
@@ -115,14 +115,11 @@ def tabla_eventos(eventos: dict) -> pd.DataFrame:
     return datos.reindex(columns=["fecha", *columnas])
 
 
-def filas_indice(serie: pd.DataFrame, provisorio: dict | None = None) -> pd.DataFrame:
+def filas_indice(serie: pd.DataFrame) -> pd.DataFrame:
     comun = (
         " Por mes, con las reglas vigentes el último día. Cálculo propio a partir de las Comunicaciones del BCRA y de "
         "las resoluciones de AFIP/ARCA, con el criterio de los autores."
     )
-    if provisorio:
-        desde = pd.Timestamp(provisorio["desde"])
-        comun += f" Desde {desde:%m/%Y} los valores son provisorios: {provisorio['motivo']}"
     definiciones = {
         "r": ("restriccion-r-m", "Índice de restricción a la compra de dólares para atesoramiento",
               "Índice 0–100",
@@ -164,7 +161,7 @@ def procesar() -> dict[str, object]:
     tabla.attrs[SOLO_FECHAS_DE_LA_FUENTE] = True
     guardar_datos_preservando_formato(ARCHIVO_BD, {HOJA: serie, HOJA_EVENTOS: tabla}, {HOJA: "M", HOJA_EVENTOS: "D"},
                                       {HOJA, HOJA_EVENTOS})
-    generar(filas_indice(serie, eventos.get("provisorio")))
+    generar(filas_indice(serie))
     resumen = {"meses": len(serie), "eventos": len(tabla), "hasta": serie["fecha"].max(),
                "ultimo_R": serie[COLUMNAS["r"]].iloc[-1]}
     print(f"IIEP restricción cambiaria terminado: {resumen}", flush=True)

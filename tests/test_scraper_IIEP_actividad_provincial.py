@@ -1,4 +1,4 @@
-"""Actividad provincial IIEP contra el Excel original («Actividad provincial .xlsx»).
+"""Actividad Provincial IIEP contra el Excel original («Actividad provincial .xlsx»).
 
 Los fixtures (``tests/fixtures/actividad_provincial/``) salen del volcado de ese Excel:
 ``pesos_excel.csv`` (hoja «Relativo a empleo provincia», filas de letra), ``sa_excel.csv`` (hoja «EMAE S.E

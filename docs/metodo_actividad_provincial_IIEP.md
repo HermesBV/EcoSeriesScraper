@@ -1,6 +1,6 @@
-# Actividad provincial (IIEP)
+# Actividad Provincial (IIEP)
 
-Índice mensual de actividad por jurisdicción desde enero de 2022: las 24 provincias (Buenos Aires partida en Partidos del GBA y Resto de Buenos Aires) y un agregado nacional del mismo cálculo. Reproduce la hoja «2. Actividad provincial» del Excel «Actividad provincial .xlsx» del IIEP. Autor: Joaquín Waldman (IIEP, UBA-CONICET).
+Índice mensual de actividad por jurisdicción desde enero de 2022: las 24 provincias (Buenos Aires partida en Partidos del GBA y Resto de Buenos Aires) y un agregado nacional del mismo cálculo. Reproduce la hoja «2. Actividad Provincial» del Excel «Actividad provincial .xlsx» del IIEP. Autor: Joaquín Waldman (IIEP, UBA-CONICET).
 
 - Código fuente `iiep-actividad-provincial`, hoja `IIEP Actividad Provincial M`, 26 series (`actividad-provincial-<jurisdicción>-m`, `actividad-provincial-nacional-m`).
 - Unidad: «Índice (EMAE 2004=100, ponderado por empleo provincial)», en niveles y sin redondear. La web ofrece además la base junio 2022 = 100, como el Excel.

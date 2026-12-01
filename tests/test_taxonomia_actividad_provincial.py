@@ -10,10 +10,10 @@ from tools.taxonomia.actividad_provincial import INDICADOR, UNIDAD, clasificar
 
 
 def serie(columna: str, variable: str, fuente: str = scraper.CODIGO) -> Serie:
-    return Serie(fuente=fuente, id=f"actividad-provincial-{columna}-m", nombre=f"Actividad provincial · {columna}",
+    return Serie(fuente=fuente, id=f"actividad-provincial-{columna}-m", nombre=f"Actividad Provincial · {columna}",
                  variable=variable, descripcion="", unidad=UNIDAD, frecuencia="M",
                  archivo="sh_emae_actividad_base2004.xls", hoja="Tabla Letras", columna=columna,
-                 dataset="Actividad provincial", estado="VIGENTE")
+                 dataset="Actividad Provincial", estado="VIGENTE")
 
 
 class ActividadProvincialTests(unittest.TestCase):
@@ -29,8 +29,8 @@ class ActividadProvincialTests(unittest.TestCase):
                              ("Actividad", INDICADOR, "", "", UNIDAD))
             nombres.append(c.nombre)
         self.assertEqual(len(set(nombres)), 26)
-        self.assertIn("Actividad provincial · Tierra del Fuego", nombres)
-        self.assertIn("Actividad provincial · Nacional (agregado)", nombres)
+        self.assertIn("Actividad Provincial · Tierra del Fuego", nombres)
+        self.assertIn("Actividad Provincial · Nacional (agregado)", nombres)
 
     def test_otras_fuentes_no_aplican(self):
         self.assertIsNone(clasificar(serie("CABA", "actividad_provincial_caba", fuente="indec-emae")))

@@ -1,6 +1,6 @@
 """Transformaciones del índice de incertidumbre multidimensional del IIEP (sin red).
 
-Mira, Montes Rojas, Fernández y Toledo, «Dollars Left Untouched» (2026), anexo «Multidimensional
+Mira, Montes Rojas y Fernández, «Dollars Left Untouched» (2026), anexo «Multidimensional
 Uncertainty Index». Cada función va de los insumos crudos a ``x``, la transformación mensual previa al
 z: ``x`` y el z de «Variables Procesadas» del Excel de los autores están unidos por una recta. El
 reanclaje a la muestra del documento lo hace ``scrapers/scraper_IIEP_incertidumbre.py``.

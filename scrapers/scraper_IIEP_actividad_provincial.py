@@ -1,4 +1,4 @@
-"""Actividad provincial IIEP: índice mensual de actividad por jurisdicción desde 2022.
+"""Actividad Provincial IIEP: índice mensual de actividad por jurisdicción desde 2022.
 
 Para cada jurisdicción p y mes t:
 
@@ -192,18 +192,18 @@ def filas_indice(serie: pd.DataFrame) -> pd.DataFrame:
         slug = "nacional" if columna == NACIONAL else _slug(columna)
         filas.append({
             "ID": f"actividad-provincial-{slug}-m", "Código fuente": CODIGO,
-            "Nombre serie": f"Actividad provincial · {columna}", "Variable": f"actividad_provincial_{slug.replace('-', '_')}",
+            "Nombre serie": f"Actividad Provincial · {columna}", "Variable": f"actividad_provincial_{slug.replace('-', '_')}",
             "Unidad": UNIDAD, "Valoración": "No aplica", "Descripción": descripcion(columna),
             "Frecuencia": "M", "Pestaña BD": HOJA, "Columna BD": columna,
             "Archivo origen": "sh_emae_actividad_base2004.xls", "Hoja origen": "Tabla Letras",
             "Origen": "Instituto Interdisciplinario de Economía Política (IIEP-UBA-CONICET)",
             "Fuente": URL_EMAE, "Catálogo ID": "iiep-series-macro", "Dataset ID": "actividad-provincial",
-            "Título dataset": "Actividad provincial", "Tema dataset": "Actividad económica por jurisdicción",
+            "Título dataset": "Actividad Provincial", "Tema dataset": "Actividad económica por jurisdicción",
             "Responsable dataset": "IIEP-UBA-CONICET (Joaquín Waldman)",
             "Fuente de valores": "Cálculo propio: EMAE por letra (INDEC) desestacionalizado con X-13ARIMA-SEATS, "
                                  "ponderado por empleo provincial 2022 (OEDE/SIPA) y VAB 2004 (INDEC)",
             "Fecha inicio": valores["fecha"].min(), "Fecha fin": valores["fecha"].max(), "Estado": "VIGENTE",
-            "Institución": "IIEP", "Área": "Actividad provincial", "Tema": "Actividad",
+            "Institución": "IIEP", "Área": "Actividad Provincial", "Tema": "Actividad",
         })
     return pd.DataFrame(filas)
 

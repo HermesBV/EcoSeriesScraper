@@ -1,6 +1,6 @@
 """Índice de incertidumbre multidimensional (IIEP): semilla, caso b de ``docs/semillas.md``.
 
-Mira, Montes Rojas, Fernández y Toledo, «Dollars Left Untouched» (LXI Reunión Anual de la AAEP,
+Mira, Montes Rojas y Fernández, «Dollars Left Untouched» (LXI Reunión Anual de la AAEP,
 2026), anexo «Multidimensional Uncertainty Index»: el primer componente principal de quince
 variables mensuales estandarizadas (inflación y su incertidumbre, brecha y volatilidades
 cambiarias, volatilidad de tasas, del MERVAL y del riesgo país, VIX, confianza, EPU y búsquedas

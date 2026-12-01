@@ -80,10 +80,11 @@ class RestriccionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "orden de vigencia"):
                 restriccion.leer_eventos(ruta)
 
-    def test_los_meses_extendidos_quedan_provisorios(self) -> None:
-        self.assertEqual(self.eventos["provisorio"]["desde"], "2026-09-01")
-        filas = restriccion.filas_indice(restriccion.calcular(self.eventos), self.eventos["provisorio"])
-        self.assertTrue(filas["Descripción"].str.contains("Desde 09/2026 los valores son provisorios").all())
+    def test_lo_provisorio_es_interno(self) -> None:
+        self.assertEqual(self.eventos["provisorio"]["desde"], "2026-09-01")   # queda en el JSON, sin mostrarse
+        filas = restriccion.filas_indice(restriccion.calcular(self.eventos)).astype(str)
+        for texto in ("rovisori", "Toledo"):
+            self.assertFalse(filas.apply(lambda c: c.str.contains(texto)).any().any(), texto)
 
     def test_tabla_de_eventos_una_fila_por_fecha(self) -> None:
         tabla = restriccion.tabla_eventos(self.eventos)
