@@ -1,11 +1,11 @@
 {
- "generado": "2026-11-26T14:20:12",
+ "generado": "2026-12-01T23:37:32",
  "lecturas": {
   "INDEC": {
    "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0",
-   "desde": "2026-08-01",
-   "hasta": "2027-03-01",
-   "publicaciones": 207
+   "desde": "2026-09-01",
+   "hasta": "2027-04-01",
+   "publicaciones": 210
   },
   "BCRA": {
    "calendario": "https://www.bcra.gob.ar/normas-especiales-para-la-divulgacion-de-datos-fmi/",
@@ -1273,7 +1273,8 @@
    "hora": "16:00",
    "periodo": "2026-07-01",
    "codigos": [
-    "indec-emae"
+    "indec-emae",
+    "iiep-actividad-provincial"
    ],
    "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
   },
@@ -1587,7 +1588,8 @@
    "hora": "16:00",
    "periodo": "2026-08-01",
    "codigos": [
-    "indec-emae"
+    "indec-emae",
+    "iiep-actividad-provincial"
    ],
    "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
   },
@@ -1938,7 +1940,8 @@
    "hora": "16:00",
    "periodo": "2026-09-01",
    "codigos": [
-    "indec-emae"
+    "indec-emae",
+    "iiep-actividad-provincial"
    ],
    "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
   },
@@ -2283,7 +2286,8 @@
    "hora": "16:00",
    "periodo": "2026-10-01",
    "codigos": [
-    "indec-emae"
+    "indec-emae",
+    "iiep-actividad-provincial"
    ],
    "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
   },
@@ -2602,7 +2606,8 @@
    "hora": "16:00",
    "periodo": "2026-11-01",
    "codigos": [
-    "indec-emae"
+    "indec-emae",
+    "iiep-actividad-provincial"
    ],
    "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
   },
@@ -2883,7 +2888,8 @@
    "hora": "16:00",
    "periodo": "2026-12-01",
    "codigos": [
-    "indec-emae"
+    "indec-emae",
+    "iiep-actividad-provincial"
    ],
    "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
   },
@@ -2967,6 +2973,334 @@
    "fecha": "2027-02-26",
    "hora": "16:00",
    "periodo": null,
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Complejos exportadores. Año 2026",
+   "fecha": "2027-03-03",
+   "hora": "16:00",
+   "periodo": null,
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Índice de producción industrial pesquero (IPI pesquero). Enero de 2027",
+   "fecha": "2027-03-04",
+   "hora": "16:00",
+   "periodo": "2027-01-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Dosier estadístico en conmemoración del 116° Día Internacional de la Mujer",
+   "fecha": "2027-03-05",
+   "hora": "16:00",
+   "periodo": null,
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Índice de producción industrial minero (IPI minero). Enero de 2027",
+   "fecha": "2027-03-05",
+   "hora": "16:00",
+   "periodo": "2027-01-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Indicadores de coyuntura de la actividad de la construcción (ISAC). Enero de 2027",
+   "fecha": "2027-03-09",
+   "hora": "16:00",
+   "periodo": "2027-01-01",
+   "codigos": [
+    "indec-isac"
+   ],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Origen provincial de las exportaciones. Bienes. Año 2026",
+   "fecha": "2027-03-09",
+   "hora": "16:00",
+   "periodo": null,
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Índice de producción industrial manufacturero (IPI manufacturero). Enero de 2027",
+   "fecha": "2027-03-09",
+   "hora": "16:00",
+   "periodo": "2027-01-01",
+   "codigos": [
+    "indec-ipi-manufacturero"
+   ],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Accesos a internet. Cuarto trimestre de 2026",
+   "fecha": "2027-03-10",
+   "hora": "16:00",
+   "periodo": "2026-10-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Indicador sintético de servicios públicos (ISSP). Diciembre de 2026",
+   "fecha": "2027-03-10",
+   "hora": "16:00",
+   "periodo": "2026-12-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Valorización mensual de la canasta básica alimentaria (CBA) y de la canasta básica total (CBT). Febrero de 2027",
+   "fecha": "2027-03-12",
+   "hora": "16:00",
+   "periodo": "2027-02-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Índice de precios al consumidor (IPC). Cobertura nacional. Febrero de 2027",
+   "fecha": "2027-03-12",
+   "hora": "16:00",
+   "periodo": "2027-02-01",
+   "codigos": [
+    "indec-ipc",
+    "indec-ipc-aperturas"
+   ],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Utilización de la capacidad instalada en la industria (UCII). Enero de 2027",
+   "fecha": "2027-03-16",
+   "hora": "16:00",
+   "periodo": "2027-01-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Valorización mensual de la canasta de crianza de la primera infancia, la niñez y la adolescencia. Febrero de 2027",
+   "fecha": "2027-03-16",
+   "hora": "16:00",
+   "periodo": "2027-02-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Índice de salarios. Enero de 2027",
+   "fecha": "2027-03-16",
+   "hora": "16:00",
+   "periodo": "2027-01-01",
+   "codigos": [
+    "indec-salarios"
+   ],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Sistema de índices de precios mayoristas (SIPM). Febrero de 2027",
+   "fecha": "2027-03-17",
+   "hora": "16:00",
+   "periodo": "2027-02-01",
+   "codigos": [
+    "indec-sipm"
+   ],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Índice del costo de la construcción (ICC). Febrero de 2027",
+   "fecha": "2027-03-17",
+   "hora": "16:00",
+   "periodo": "2027-02-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Informe de avance del nivel de actividad. Cuarto trimestre de 2026",
+   "fecha": "2027-03-18",
+   "hora": "16:00",
+   "periodo": "2026-10-01",
+   "codigos": [
+    "indec-pib"
+   ],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Mercado de trabajo. Tasas e indicadores socioeconómicos. Cuarto trimestre de 2026",
+   "fecha": "2027-03-18",
+   "hora": "16:00",
+   "periodo": "2026-10-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Encuesta de Tendencia de Negocios. Industria manufacturera. Expectativas marzo-mayo de 2027",
+   "fecha": "2027-03-19",
+   "hora": "16:00",
+   "periodo": "2027-05-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Encuesta de Tendencia de Negocios. Supermercados y autoservicios mayoristas. Expectativas marzo-mayo de 2027",
+   "fecha": "2027-03-19",
+   "hora": "16:00",
+   "periodo": "2027-05-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Intercambio comercial argentino (ICA). Bienes. Febrero de 2027",
+   "fecha": "2027-03-19",
+   "hora": "16:00",
+   "periodo": "2027-02-01",
+   "codigos": [
+    "indec-ica"
+   ],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Encuesta de autoservicios mayoristas. Enero de 2027",
+   "fecha": "2027-03-22",
+   "hora": "16:00",
+   "periodo": "2027-01-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Encuesta de supermercados. Enero de 2027",
+   "fecha": "2027-03-22",
+   "hora": "16:00",
+   "periodo": "2027-01-01",
+   "codigos": [
+    "indec-supermercados"
+   ],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Encuesta nacional de centros de compras. Enero de 2027",
+   "fecha": "2027-03-22",
+   "hora": "16:00",
+   "periodo": "2027-01-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Balanza de pagos, posición de inversión internacional y deuda externa. Cuarto trimestre de 2026",
+   "fecha": "2027-03-23",
+   "hora": "16:00",
+   "periodo": "2026-10-01",
+   "codigos": [
+    "indec-cin"
+   ],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Estadísticas de turismo internacional. Febrero de 2027",
+   "fecha": "2027-03-23",
+   "hora": "16:00",
+   "periodo": "2027-02-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Estimador mensual de actividad económica (EMAE). Enero de 2027",
+   "fecha": "2027-03-23",
+   "hora": "16:00",
+   "periodo": "2027-01-01",
+   "codigos": [
+    "indec-emae",
+    "iiep-actividad-provincial"
+   ],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Estadísticas de Productos Industriales (EPI)",
+   "fecha": "2027-03-29",
+   "hora": "16:00",
+   "periodo": null,
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Industria farmacéutica en la Argentina. Cuarto trimestre de 2026",
+   "fecha": "2027-03-29",
+   "hora": "16:00",
+   "periodo": "2026-10-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "INDEC Informa",
+   "fecha": "2027-03-30",
+   "hora": "16:00",
+   "periodo": null,
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Indicadores del sector energético. Cuarto trimestre de 2026",
+   "fecha": "2027-03-30",
+   "hora": "16:00",
+   "periodo": "2026-10-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Dotación de personal de la administración pública nacional, empresas y sociedades. Febrero de 2027",
+   "fecha": "2027-03-31",
+   "hora": "16:00",
+   "periodo": "2027-02-01",
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Incidencia de la pobreza y la indigencia en 31 aglomerados urbanos. Segundo semestre de 2026",
+   "fecha": "2027-03-31",
+   "hora": "16:00",
+   "periodo": null,
+   "codigos": [],
+   "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
+  },
+  {
+   "institucion": "INDEC",
+   "titulo": "Informe de la industria de maquinaria agrícola. Cuarto trimestre de 2026",
+   "fecha": "2027-03-31",
+   "hora": "16:00",
+   "periodo": "2026-10-01",
    "codigos": [],
    "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
   }

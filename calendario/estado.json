@@ -1,5 +1,5 @@
 {
- "generado": "2026-11-26T14:20:12",
+ "generado": "2026-12-01T23:37:32",
  "errores": {},
  "fuentes": [
   {
@@ -10,7 +10,7 @@
    "series": 30,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": 41,
+   "dias_desde_ultimo": 46,
    "publicado": null,
    "proxima": null,
    "situacion": "posible atraso"
@@ -23,20 +23,20 @@
    "series": 43,
    "metodo": "regla",
    "tolerancia_dias": 75,
-   "dias_desde_ultimo": 86,
+   "dias_desde_ultimo": 91,
    "publicado": null,
    "proxima": null,
    "situacion": "posible atraso"
   },
   {
-   "codigo": "bcra-mc-bc",
-   "frecuencia": "M",
-   "institucion": "BCRA",
-   "en_base": "2026-09-01",
-   "series": 178,
+   "codigo": "bm-inflacion",
+   "frecuencia": "A",
+   "institucion": "Banco Mundial",
+   "en_base": "2025-01-01",
+   "series": 13,
    "metodo": "regla",
-   "tolerancia_dias": 75,
-   "dias_desde_ultimo": 86,
+   "tolerancia_dias": 500,
+   "dias_desde_ultimo": 699,
    "publicado": null,
    "proxima": null,
    "situacion": "posible atraso"
@@ -49,7 +49,7 @@
    "series": 1,
    "metodo": "regla",
    "tolerancia_dias": 75,
-   "dias_desde_ultimo": 86,
+   "dias_desde_ultimo": 91,
    "publicado": null,
    "proxima": null,
    "situacion": "posible atraso"
@@ -58,7 +58,7 @@
    "codigo": "ambito-dolar-blue",
    "frecuencia": "D",
    "institucion": "Ámbito Financiero",
-   "en_base": "2026-11-25",
+   "en_base": "2026-11-30",
    "series": 2,
    "metodo": "regla",
    "tolerancia_dias": 30,
@@ -71,7 +71,7 @@
    "codigo": "ambito-dolar-mep",
    "frecuencia": "D",
    "institucion": "Ámbito Financiero",
-   "en_base": "2026-11-25",
+   "en_base": "2026-11-30",
    "series": 1,
    "metodo": "regla",
    "tolerancia_dias": 30,
@@ -84,7 +84,7 @@
    "codigo": "ambito-riesgo-pais",
    "frecuencia": "D",
    "institucion": "JP Morgan Chase",
-   "en_base": "2026-11-25",
+   "en_base": "2026-11-30",
    "series": 1,
    "metodo": "regla",
    "tolerancia_dias": 30,
@@ -101,7 +101,7 @@
    "series": 2,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": -35,
+   "dias_desde_ultimo": -30,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -110,7 +110,7 @@
    "codigo": "bcra-com3500",
    "frecuencia": "D",
    "institucion": "BCRA",
-   "en_base": "2026-11-25",
+   "en_base": "2026-11-30",
    "series": 1,
    "metodo": "regla",
    "tolerancia_dias": 30,
@@ -123,11 +123,11 @@
    "codigo": "bcra-com3500",
    "frecuencia": "M",
    "institucion": "BCRA",
-   "en_base": "2026-10-30",
+   "en_base": "2026-11-30",
    "series": 1,
    "metodo": "regla",
    "tolerancia_dias": 75,
-   "dias_desde_ultimo": 27,
+   "dias_desde_ultimo": 1,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -136,11 +136,11 @@
    "codigo": "bcra-cotizaciones",
    "frecuencia": "D",
    "institucion": "BCRA",
-   "en_base": "2026-11-25",
+   "en_base": "2026-12-01",
    "series": 2,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": 1,
+   "dias_desde_ultimo": 0,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -149,11 +149,11 @@
    "codigo": "bcra-dmd",
    "frecuencia": "D",
    "institucion": "BCRA",
-   "en_base": "2026-11-24",
+   "en_base": "2026-11-27",
    "series": 154,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": 2,
+   "dias_desde_ultimo": 4,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -180,14 +180,27 @@
    "situacion": "al día"
   },
   {
+   "codigo": "bcra-mc-bc",
+   "frecuencia": "M",
+   "institucion": "BCRA",
+   "en_base": "2026-10-01",
+   "series": 178,
+   "metodo": "regla",
+   "tolerancia_dias": 75,
+   "dias_desde_ultimo": 61,
+   "publicado": null,
+   "proxima": null,
+   "situacion": "al día"
+  },
+  {
    "codigo": "bcra-pas",
    "frecuencia": "D",
    "institucion": "BCRA",
-   "en_base": "2026-11-24",
+   "en_base": "2026-11-27",
    "series": 1462,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": 2,
+   "dias_desde_ultimo": 4,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -211,6 +224,53 @@
     "hora": "10:30",
     "periodo": "2026-11-01"
    },
+   "situacion": "al día"
+  },
+  {
+   "codigo": "iiep-actividad-provincial",
+   "frecuencia": "M",
+   "institucion": "IIEP",
+   "en_base": "2026-09-01",
+   "series": 28,
+   "metodo": "calendario",
+   "publicado": {
+    "titulo": "Estimador mensual de actividad económica (EMAE). Septiembre de 2026",
+    "fecha": "2026-11-24",
+    "hora": "16:00",
+    "periodo": "2026-09-01"
+   },
+   "proxima": {
+    "titulo": "Estimador mensual de actividad económica (EMAE). Octubre de 2026",
+    "fecha": "2026-12-21",
+    "hora": "16:00",
+    "periodo": "2026-10-01"
+   },
+   "situacion": "al día"
+  },
+  {
+   "codigo": "iiep-incertidumbre",
+   "frecuencia": "M",
+   "institucion": "IIEP",
+   "en_base": "2026-10-01",
+   "series": 18,
+   "metodo": "regla",
+   "tolerancia_dias": 75,
+   "dias_desde_ultimo": 61,
+   "publicado": null,
+   "proxima": null,
+   "situacion": "al día"
+  },
+  {
+   "codigo": "iiep-restriccion",
+   "frecuencia": "M",
+   "institucion": "IIEP",
+   "en_base": "2026-11-01",
+   "series": 3,
+   "metodo": "regla",
+   "tolerancia_dias": 75,
+   "dias_desde_ultimo": 30,
+   "publicado": null,
+   "proxima": null,
    "situacion": "al día"
   },
   {
@@ -473,7 +533,7 @@
    "series": 1,
    "metodo": "regla",
    "tolerancia_dias": 110,
-   "dias_desde_ultimo": 86,
+   "dias_desde_ultimo": 91,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -486,7 +546,7 @@
    "series": 204,
    "metodo": "regla",
    "tolerancia_dias": 150,
-   "dias_desde_ultimo": 117,
+   "dias_desde_ultimo": 122,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -499,7 +559,7 @@
    "series": 100,
    "metodo": "regla",
    "tolerancia_dias": 75,
-   "dias_desde_ultimo": 56,
+   "dias_desde_ultimo": 61,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
