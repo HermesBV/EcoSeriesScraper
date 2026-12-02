@@ -32,6 +32,32 @@ def libro_de_prueba(ruta: Path) -> None:
 
 
 @unittest.skipUnless(libreoffice.disponible(), "LibreOffice (soffice y python3-uno) no está instalado")
+class TramasTests(unittest.TestCase):
+    def test_restaura_la_trama_que_cambio_libreoffice(self) -> None:
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "libro.xlsx"
+            libro = Workbook()
+            hoja = libro.active
+            hoja["A1"].fill = PatternFill("solid", fgColor="FF0066CC", bgColor="FF0066CC")   # la barra azul
+            hoja["A2"].fill = PatternFill("darkGray", fgColor="FFADADAD", bgColor="FF969696")
+            libro.save(ruta)
+            originales = libreoffice.tramas(ruta)
+            # Lo que hace LibreOffice al guardar: la barra sale rayada.
+            import zipfile
+            with zipfile.ZipFile(ruta) as z:
+                partes = {p.filename: z.read(p.filename) for p in z.infolist()}
+            estilos = partes["xl/styles.xml"].decode()
+            partes["xl/styles.xml"] = estilos.replace('patternType="solid"', 'patternType="darkGray"', 1).encode()
+            with zipfile.ZipFile(ruta, "w") as z:
+                for nombre, datos in partes.items():
+                    z.writestr(nombre, datos)
+            self.assertEqual(load_workbook(ruta).active["A1"].fill.fill_type, "darkGray")
+            self.assertEqual(libreoffice.restaurar_tramas(ruta, originales), 1)
+            restaurado = load_workbook(ruta).active
+            self.assertEqual(restaurado["A1"].fill.fill_type, "solid")
+            self.assertEqual(restaurado["A2"].fill.fill_type, "darkGray")
+
+
 class LibreOfficeTests(unittest.TestCase):
     def test_inserta_copia_formulas_recalcula_y_guarda(self) -> None:
         with tempfile.TemporaryDirectory() as carpeta:

@@ -30,6 +30,7 @@ FILTRO_XLSX = "Calc MS Excel 2007 XML"
 SINTAXIS_EXCEL = 3      # com.sun.star.sheet.AddressConvention.XL_OOX: «Hoja!A1» y coma entre argumentos
 CONTENIDO = 1 | 2 | 4 | 16   # CellFlags VALUE, DATETIME, STRING y FORMULA
 _COLUMNA_HASTA_EL_FINAL = re.compile(r'<col [^>]*max="16384"[^>]*/>')
+_TRAMA = re.compile(r'<patternFill patternType="([A-Za-z]+)">(.*?)</patternFill>', re.S)
 
 
 def _uno():
@@ -80,6 +81,47 @@ def quitar_formato_hasta_el_final(ruta: Path) -> int:
     else:
         temporal.unlink()
     return tocadas
+
+
+def tramas(ruta: Path) -> dict[str, str]:
+    """Trama de cada relleno del libro, por sus colores (sólo los colores con una única trama)."""
+    with zipfile.ZipFile(ruta) as libro:
+        estilos = libro.read("xl/styles.xml").decode("utf-8")
+    vistas: dict[str, set[str]] = {}
+    for trama, colores in _TRAMA.findall(estilos):
+        vistas.setdefault(colores, set()).add(trama)
+    return {colores: next(iter(t)) for colores, t in vistas.items() if len(t) == 1}
+
+
+def restaurar_tramas(ruta: Path, originales: dict[str, str]) -> int:
+    """Vuelve a poner la trama que tenía cada relleno antes de guardar.
+
+    LibreOffice (26.2) cambia al guardar en .xlsx la trama de algunos rellenos: uno «solid» pasa a
+    «darkGray» o al revés, según el libro. Así la barra azul de una hoja dejaba de ser azul liso y la
+    verificación no la encontraba (2/12/2026). Devuelve cuántos rellenos se corrigieron.
+    """
+    corregidos = 0
+
+    def corregir(m: re.Match) -> str:
+        nonlocal corregidos
+        trama = originales.get(m.group(2))
+        if trama is None or trama == m.group(1):
+            return m.group(0)
+        corregidos += 1
+        return f'<patternFill patternType="{trama}">{m.group(2)}</patternFill>'
+
+    temporal = ruta.with_name(f".{ruta.name}.tramas")
+    with zipfile.ZipFile(ruta) as origen, zipfile.ZipFile(temporal, "w", zipfile.ZIP_DEFLATED) as destino:
+        for parte in origen.infolist():
+            datos = origen.read(parte.filename)
+            if parte.filename == "xl/styles.xml":
+                datos = _TRAMA.sub(corregir, datos.decode("utf-8")).encode("utf-8")
+            destino.writestr(parte, datos)
+    if corregidos:
+        os.replace(temporal, ruta)
+    else:
+        temporal.unlink()
+    return corregidos
 
 
 class LibreOffice:
@@ -152,6 +194,8 @@ class LibreOffice:
     def abrir(self, ruta: Path):
         ruta = Path(ruta).resolve()
         quitar_formato_hasta_el_final(ruta)
+        self._ruta = ruta
+        self._tramas = tramas(ruta)
         self._url = ruta.as_uri()
         self.libro = self._escritorio.loadComponentFromURL(self._url, "_blank", 0, (self._propiedad("Hidden", True),))
         if self.libro is None:
@@ -166,6 +210,7 @@ class LibreOffice:
 
     def guardar(self) -> None:
         self.libro.storeAsURL(self._url, (self._propiedad("FilterName", FILTRO_XLSX),))
+        restaurar_tramas(self._ruta, self._tramas)
 
     # --- Celdas ----------------------------------------------------------------------
 
