@@ -160,6 +160,14 @@ def _normalize_inventory(inventory: pd.DataFrame, current: pd.DataFrame | None =
         missing_theme = result["Tema"].isna() | result["Tema"].astype(str).str.strip().isin(("", "Sin clasificar"))
         result.loc[matching & missing_theme, "Tema"] = theme
 
+    # El RIPTE de datos.gob.ar (empleo_ingresos.xlsx, hoja «RIPTE») venía sin institución. Lo elabora la
+    # Subsecretaría de Seguridad Social del Ministerio de Capital Humano (argentina.gob.ar/trabajo/
+    # seguridadsocial/ripte), igual que el RIPTE de mch-ripte.
+    ripte = (result["Código fuente"].eq("datos.gob.ar") & result["Archivo origen"].eq("empleo_ingresos.xlsx")
+             & result["Hoja origen"].astype(str).str.strip().eq("RIPTE"))
+    sin_institucion = result["Institución"].isna() | result["Institución"].astype(str).str.strip().isin(("", "Sin clasificar"))
+    result.loc[ripte & sin_institucion, "Institución"] = "Ministerio de Capital Humano"
+
     public_finance = result["Código fuente"].eq("datos.gob.ar") & result["Archivo origen"].eq("finanzas_publicas.xlsx")
     for source_sheet, subarea, detail in (
         ("AUH-AUE", "Finanzas Públicas", "Política de Ingresos. Asignación Universal Por Hijo para la Protección Social y por Embarazo."),
