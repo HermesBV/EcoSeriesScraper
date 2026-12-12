@@ -27,6 +27,7 @@ Estándar de evidencia: al menos dos confirmaciones independientes por correcci�
 | Salario real industrial 1985-90, anual | 7 | Copia de la tabla de salarios de 1960-64 con las fechas cambiadas. |
 | Mercado de cambios del BCRA | 7 | Un contador, un valor suelto de una tabla y cinco copias exactas. |
 | Columnas «Período» del IPI manufacturero | 5 | Traen el número de fila de la hoja de Excel. |
+| Hoja 4.1.6, IPC por categorías trimestral (distribución 148.1), nivel general | 7 | Copia del nivel general de la 145.1 con trimestres errados (jul-2026: 9.609,8 contra 12.289,1). Se publica el de la 145.1, que coincide con el promedio del IPC mensual del INDEC (12/12/2026). |
 | Otras | 21 | Carbón de Sudáfrica (un índice rotulado como precio), tipo de cambio Banco Nación (empalma mayorista y minorista), copias sueltas. |
 
 ## Rótulos equivocados en la fuente, ya resueltos por las reglas
@@ -43,10 +44,11 @@ Estándar de evidencia: al menos dos confirmaciones independientes por correcci�
 
 ## Errores de extracción del scraper (corregidos)
 
-Casos en que `BD.xlsx` no coincidía con la API pública para el mismo ID. Eran tres errores de `scrapers/scraper_IED.py`, corregidos y cubiertos por `tests/test_scraper_IED.py`:
+Casos en que `BD.xlsx` no coincidía con la API pública para el mismo ID. Eran cuatro errores de `scrapers/scraper_IED.py`, corregidos y cubiertos por `tests/test_scraper_IED.py`:
 
 - **Series trimestrales con un solo dato.** El rótulo del trimestre escrito sin separador («II14») cortaba el bloque. Afectaba a las hojas trimestrales de recaudación (`RECA`), de servicios públicos (1.10), de producción industrial (1.17) y a 1.13, 1.14, 1.14b, 1.16, 1.18, 4.15.1 y 4.15.2.
 - **Columna de fechas de otro bloque.** Cuando una hoja apila dos cuadros, el primero tomaba las fechas (y con ellas los datos) del segundo: cuadros 61.1 a 64.1 de pobreza e indigencia (hojas `LI` y `LP`). Las hojas de tasas del mercado de trabajo (`TA 03-`, `TD 03-`, `TE 03-`, `TS 03-`, `TSD 03-`, `TSND 03-`) y de distribución del ingreso (`DP`) usaban una columna auxiliar de fechas que termina en 2013 y perdían todo lo posterior; ahora usan el índice de tiempo que declara el cuadro y sus fechas son las de fin de trimestre, como en el resto de las series trimestrales.
+- **Trimestres con el año sólo en el primero** («I 04», «II», «III», «IV», «I 05»). El bloque se cortaba en «II» y las series quedaban con el dato de 2004-01: EMAE base 2004 trimestral, cuadros 1.4.1 (distribución 143.2, niveles) y 1.4.2 (11.2, los 16 sectores). Corregido el 12/12/2026: ahora llegan de 2004-01 a 2026-07, iguales a la API.
 - **Cuadros lado a lado.** El segundo cuadro heredaba las fechas del primero: cuadro 59.2 de canastas (valores de 2000-2003 fechados como 1988-1991), `CBA y CBT Reg`, `OEDE Asal prov` y `EIL - Sector`.
 
 Con la extracción corregida volvieron a publicarse las 78 series de pobreza de los cuadros 63.1 y 64.1 (antes copias de 63.2 y 64.2) y las cuatro canastas del cuadro 59.2. Los cuadros 61.1 a 64.1 son la EPH puntual de 2001 a 2003 y van a «Series históricas».
@@ -120,6 +122,4 @@ Llevan el mismo nombre a propósito.
 - «Bienes» y «Servicios» de la hoja 1.9 (cont. 2) de ingreso nacional: no cierran con ninguna identidad.
 - Materias primas, hoja 4.10: entre 1980 y 1990 varias series traen valores idénticos entre sí (relleno de la fuente).
 - Valores atípicos puntuales que no se tocan: IPIM de dic-1999 a feb-2000, RIPTE de ago-2026 en datos.gob.ar, resultado de bancos privados 2010-2011, tramos congelados del tipo de cotización del dólar en 2026.
-- IPC trimestral de datos.gob.ar (12/12/2026): las distribuciones 145.1 («IPC NG») y 148.1 («IPC por categorías») traen la misma serie regional (p. ej. «IPC · Nivel general · Noreste»), pero la 148.1 tiene mal los últimos trimestres (jul-2026: 9.426,5 contra 12.403,6). Como coinciden 37 de 39 valores, quedan como dos series y no como repositorios (`tools/taxonomia/repositorios.py`, 95 %).
-- EMAE trimestral base 2004 de datos.gob.ar (distribuciones 11.2 y 143.2): 24 series traen un solo dato (2004-01). Sin revisar si es la fuente o la extracción.
 - El detalle por módulo está en los comentarios de cada archivo de `tools/taxonomia/`.

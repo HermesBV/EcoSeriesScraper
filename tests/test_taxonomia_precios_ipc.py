@@ -1693,9 +1693,13 @@ EXCLUIDAS_424_T = {
     }
 
 
+# Las exclusiones del cuadro 4.2.4 (distribuciones 104.x); las demás del módulo tienen su prueba.
+EXCLUIDAS_104 = {clave: motivo for clave, motivo in EXCLUIDAS.items() if clave[1].startswith("104.")}
+
+
 class Cuadro424Test(unittest.TestCase):
     def test_las_26_columnas_que_empalman_estan_excluidas_en_cada_frecuencia(self) -> None:
-        excluidas = {clave[1] for clave in EXCLUIDAS}
+        excluidas = {clave[1] for clave in EXCLUIDAS_104}
         esperadas = EXCLUIDAS_424_M | EXCLUIDAS_424_T
         self.assertEqual(len(EXCLUIDAS_424_M), 26)
         self.assertEqual(len(EXCLUIDAS_424_T), 26)
@@ -1710,10 +1714,18 @@ class Cuadro424Test(unittest.TestCase):
         self.assertFalse(PUBLICADAS_424 & excluidas)
 
     def test_cada_motivo_dice_los_dos_conceptos(self) -> None:
-        for clave, motivo in EXCLUIDAS.items():
+        for clave, motivo in EXCLUIDAS_104.items():
             with self.subTest(clave=clave):
                 self.assertTrue(motivo.startswith("Empalme de dos conceptos: abr-dic 2016 «"))
                 self.assertIn("libro de aperturas del INDEC", motivo)
+
+    def test_el_nivel_general_de_148_1_no_se_publica_y_el_de_145_1_si(self) -> None:
+        # 148.1 repite el nivel general de 145.1 con trimestres errados (jul-2026: 9.609,8 contra
+        # 12.289,1, que es el promedio del IPC mensual del INDEC).
+        nivel_148 = {clave[1] for clave in EXCLUIDAS if clave[1].startswith("148.1_IPC_NIVEL_")}
+        self.assertEqual(len(nivel_148), 7)
+        self.assertEqual(set(EXCLUIDAS) - set(EXCLUIDAS_104), {("datos.gob.ar", i) for i in nivel_148})
+        self.assertFalse(any(clave[1].startswith(("145.1_", "148.1_IPC_ESTAC")) for clave in EXCLUIDAS))
 
     def test_el_caso_salud_trae_equipamiento_desde_2017(self) -> None:
         # 4.2.4 «Salud» (mensual): 2016 es Salud; desde ene-2017 son los valores de «Equipamiento y

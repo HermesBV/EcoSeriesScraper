@@ -1335,6 +1335,21 @@ EXCLUIDAS = {
     ("datos.gob.ar", "104.2_I2016_CONA_2016_T_24"): _empalme_424("Cuidado personal", "Equipos audiovisuales, fotográficos y de procesamiento de la información", 38),
 }
 
+# Cuadro 4.1.6 trimestral (distribución 148.1, «IPC por categorías y regiones»): sus siete columnas de
+# nivel general (nacional y seis regiones) repiten las de la distribución 145.1 («IPC NG»), con el mismo
+# nombre, pero traen mal algunos trimestres: jul-2026 en las siete (nacional 9.609,8 contra 12.289,1) y
+# además 2019-04, 2021-04, 2022-07 o 2025-10 según la región. Por eso no llegan al 95 % de coincidencia
+# de repositorios.py y quedaban como una serie más con el mismo título. Dos confirmaciones (12/12/2026):
+# (1) el promedio trimestral del IPC mensual del INDEC (indec-ipc, «Índices IPC Cobertura Nacional»)
+# coincide con 145.1 y no con 148.1 en esos trimestres (jul-2026: nacional 12.289,1035, GBA 12.292,9075,
+# Noreste 12.403,6445); (2) en el resto de los 39 trimestres 148.1 y 145.1 son iguales, así que 148.1 no
+# trae otro concepto. Las categorías de 148.1 (estacionales, regulados, núcleo) siguen publicándose.
+_NIVEL_GENERAL_148 = ("Copia del nivel general de la distribución 145.1, con trimestres errados "
+                      "(jul-2026 y otros); se publica la de 145.1")
+EXCLUIDAS.update({("datos.gob.ar", f"148.1_IPC_NIVEL_{region}"): _NIVEL_GENERAL_148 for region in (
+    "NAL_DICI_T_26", "GBA_DICI_T_21", "ANA_DICI_T_26", "NEA_DICI_T_21", "NOA_DICI_T_21", "UYO_DICI_T_22",
+    "NIA_DICI_T_27")})
+
 
 # ===================================================================================================
 # Despacho
