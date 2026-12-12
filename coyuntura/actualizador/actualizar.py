@@ -16,6 +16,7 @@ Pasos:
 from __future__ import annotations
 
 import argparse
+import dataclasses
 from datetime import date
 import os
 from pathlib import Path
@@ -62,8 +63,8 @@ def planificar(libro: Libro, fuentes: Fuentes, log: Registro) -> tuple[list[Plan
             continue
         columnas = {letra: columna for letra, columna in hoja.columnas.items()
                     if not any(clave in faltantes for clave in mapeo.claves_de(columna.fuente))}
-        hoja_util = mapeo.Hoja(hoja.nombre, hoja.frecuencia, hoja.col_fecha, hoja.fila_datos,
-                               columnas, hoja.calendario, hoja.especial)
+        # Con replace y no campo por campo: armarla a mano perdía dias_corridos y cierre_de_mes.
+        hoja_util = dataclasses.replace(hoja, columnas=columnas)
         col_anio = next((b.col_anio for b in mapeo.BLOQUES_ANUALES if b.hoja == hoja.nombre), None)
         estructura = libro.analizar(hoja_util, col_anio)
         estructuras[hoja.nombre] = estructura

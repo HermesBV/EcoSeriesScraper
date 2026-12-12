@@ -147,7 +147,11 @@ def planificar_hoja(hoja: Hoja, estructura: Estructura, fuentes: Fuentes,
     if isinstance(hoja.calendario, tuple):
         _, nombre_base, _ = hoja.calendario
         base = planes[nombre_base]
-        candidatas = {clave(fecha, frecuencia) for fecha in base.fechas_finales}
+        fechas_base = base.fechas_finales
+        if hoja.cierre_de_mes is not None:
+            fechas_base = [f for f in fechas_base
+                           if f.day >= monthrange(f.year, f.month)[1] - hoja.cierre_de_mes]
+        candidatas = {clave(fecha, frecuencia) for fecha in fechas_base}
     elif isinstance(hoja.calendario, list):
         candidatas = {k for letra in hoja.calendario for k in series[letra]}
     else:

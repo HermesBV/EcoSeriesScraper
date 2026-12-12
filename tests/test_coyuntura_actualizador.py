@@ -261,6 +261,24 @@ class FormulasTests(unittest.TestCase):
         self.assertEqual([f.date() for _, f in plan.filas_nuevas], [date(2026, 9, 29), date(2026, 10, 5)])
         self.assertEqual([(x.fila, x.valor) for x in plan.escrituras], [(8, 1.0)])  # el 0 no es dato
 
+    def test_el_mes_que_sigue_a_la_hoja_diaria_abre_recien_al_cierre(self) -> None:
+        from types import SimpleNamespace
+        hoja = Hoja("Tipo de cambio mensual", "M", "A", 3, {}, calendario=("hoja", "Tipo de cambio diario", "B"),
+                    cierre_de_mes=4)
+        estructura = SimpleNamespace(fechas={303: pd.Timestamp("2026-11-01")}, ultima_fecha=pd.Timestamp("2026-11-01"),
+                                     fila_azul=304, celdas={})
+        diaria = lambda *dias: {"Tipo de cambio diario": SimpleNamespace(fechas_finales=[pd.Timestamp(d) for d in dias])}
+        # El 11/12 la fórmula (dato del 31/12 o de hasta cuatro días antes) daría #N/A: el mes no abre.
+        plan = planificar_hoja(hoja, estructura, FuentesFalsas({}), diaria("2026-11-30", "2026-12-11"))
+        self.assertEqual(plan.filas_nuevas, [])
+        # Con un dato desde el 27/12 ya hay valor de fin de mes.
+        plan = planificar_hoja(hoja, estructura, FuentesFalsas({}), diaria("2026-11-30", "2026-12-11", "2026-12-28"))
+        self.assertEqual(plan.filas_nuevas, [(304, pd.Timestamp("2026-12-01"))])
+        # Sin la opción (Agregados monetarios mensual promedia lo que hay), abre con el primer día.
+        sin = Hoja("Agregados monetarios mensual", "M", "A", 3, {}, calendario=("hoja", "Tipo de cambio diario", "B"))
+        plan = planificar_hoja(sin, estructura, FuentesFalsas({}), diaria("2026-11-30", "2026-12-11"))
+        self.assertEqual(plan.filas_nuevas, [(304, pd.Timestamp("2026-12-01"))])
+
     def test_tcr_diario_abre_filas_en_dias_corridos(self) -> None:
         hoja = Hoja("Reservas diario", "D", "B", 2, {"C": Columna(Serie("bcra-itc", "ITCRM"))}, dias_corridos=True)
         estructura = libro_en_memoria(hoja_diaria()).analizar(hoja)

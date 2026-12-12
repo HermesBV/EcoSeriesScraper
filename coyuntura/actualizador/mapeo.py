@@ -76,6 +76,10 @@ class Hoja:
     # Hoja diaria con todos los días corridos (el BCRA publica el ITCRM también
     # sábados, domingos y feriados): no se filtra por días hábiles.
     dias_corridos: bool = False
+    # Con calendario («hoja», …): un mes abre recién cuando la otra hoja tiene un día a lo sumo esta cantidad de
+    # días antes del fin de mes. Tipo de cambio mensual busca el dato del último día (o de hasta cuatro días antes)
+    # y con el mes en curso daba #N/A.
+    cierre_de_mes: int | None = None
 
 
 @dataclass(frozen=True)
@@ -215,7 +219,7 @@ HOJAS: list[Hoja] = [
         "N": Columna(Serie("bcra-bandas", "Bandas de Flotacion Cambiaria|Bandas Inferior a partir del 01/01/2026")),
         "O": Columna(Serie("bcra-bandas", "Bandas de Flotacion Cambiaria|Bandas Superior a partir del 01/01/2026")),
     }, calendario=["C"]),
-    Hoja("Tipo de cambio mensual", "M", "A", 3, {}, calendario=("hoja", "Tipo de cambio diario", "B")),
+    Hoja("Tipo de cambio mensual", "M", "A", 3, {}, calendario=("hoja", "Tipo de cambio diario", "B"), cierre_de_mes=4),
     Hoja("TCR diario", "D", "B", 2, {
         "C": Columna(Serie("bcra-itc", "ITCRMSerie.xlsx|ITCRM y bilaterales|ITCRM")),
     }, dias_corridos=True),
