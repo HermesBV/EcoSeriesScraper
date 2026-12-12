@@ -12,6 +12,7 @@ FECHAS = pd.date_range("2020-01-01", periods=12, freq="MS")
 def fila(fuente, ident, **extra):
     base = {"Código fuente": fuente, "ID": ident, "Estado": "VIGENTE", "Área": "EMAE", "Nombre serie": "EMAE · Nivel general",
             "Frecuencia": "M", "Unidad": "Índice 2004=100", "Transformación": "Nivel", "Ajuste": "Original",
+            "Tipo de medida": "Índice", "Moneda": "No aplica", "Escala": "No aplica",
             "Base de precios": "No aplica", "Geografía": "Argentina", "Pestaña BD": f"H-{fuente}", "Columna BD": ident,
             "Canal": "datos.gob.ar" if fuente == "datos.gob.ar" else "Descarga directa", "Al día": "Sí",
             "Fecha inicio": "2020-01-01", "Fecha fin": "2020-12-01"}
@@ -44,6 +45,13 @@ class RepositoriosTests(unittest.TestCase):
         self.assertEqual(resultado.loc[0, "Repositorios"], "indec-emae|i1")
         self.assertIsNone(resultado.loc[2, "Repositorios"])
         self.assertEqual(resultado.loc[0, "Clave de concepto"], resultado.loc[1, "Clave de concepto"])
+
+    def test_la_unidad_escrita_distinto_y_la_proporcion_no_separan(self):
+        serie = pd.Series([1.5, 2.0, 2.5, 3.0, 2.1, 1.9, 2.2, 2.4], index=FECHAS[:8])
+        inventario = pd.DataFrame([fila("datos.gob.ar", "d1", Unidad="Proporción (1 = 100%)"),
+                                   fila("indec-ipc", "i1", Unidad="%")])
+        valores = {("H-datos.gob.ar", "d1"): serie / 100, ("H-indec-ipc", "i1"): serie}
+        self.assertEqual(R.marcar(inventario, lector(valores))["Preferida"].tolist(), ["No", "Sí"])
 
     def test_al_dia_gana_al_productor(self):
         serie = pd.Series(range(100, 112), index=FECHAS, dtype=float)

@@ -284,8 +284,9 @@ def _dimensiones(resultado: pd.DataFrame, indice, fila: dict) -> None:
         subtema = arbol.SIN_CLASIFICAR
     resultado.at[indice, "Tema"] = tema
     resultado.at[indice, "Subtema"] = subtema
-    contexto = " ".join(_texto(fila.get(c)) for c in ("Nombre fuente", "Descripción", "Título dataset", "Variable"))
-    medicion = dimensiones.medir(nombre, unidad, indicador, contexto)
+    contexto = " ".join(_texto(fila.get(c)) for c in ("Nombre fuente", "Descripción", "Título dataset", "Variable",
+                                                       "Hoja origen"))
+    medicion = dimensiones.medir(nombre, unidad, indicador, contexto, cobertura)
     resultado.at[indice, "Valoración"] = medicion.valoracion()
     nivel, lugar_geografico = dimensiones.geografia(nombre, indicador, cobertura, fuente)
     for columna, valor in (

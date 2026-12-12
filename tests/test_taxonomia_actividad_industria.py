@@ -27,6 +27,15 @@ def datos(hoja: str, variable: str, descripcion: str, id_: str, frecuencia: str 
     )
 
 
+def trabajo(indicador, nombre, medida="", unidad=""):
+    """Obreros, horas y salarios de la encuesta industrial: van con los indicadores de trabajo."""
+    return Clasificacion(tema="Trabajo e ingresos", indicador=indicador, nombre=nombre, cobertura="Series históricas",
+                         apertura="Encuesta industrial base 1997", medida=medida, unidad=unidad)
+
+
+OBREROS = "Obreros ocupados y horas trabajadas en la industria"
+
+
 def esperado(indicador, nombre, cobertura="", apertura="", medida="", unidad=""):
     return Clasificacion(tema="Actividad", indicador=indicador, nombre=nombre, cobertura=cobertura,
                          apertura=apertura, medida=medida, unidad=unidad)
@@ -163,30 +172,28 @@ CASOS = (
     # --- Encuesta industrial
     (datos("1.15 Enc. industrial", "nivel_general", "Índice de Volumen Físico (IVF). Índice General. Anuales",
            "15.1_NG_1997_A_13", "A", "Índice de Volumen Físico (IVF)"),
-     esperado("Encuesta industrial", "Encuesta industrial · Volumen físico · Nivel general", "Volumen físico",
+     esperado("Encuesta industrial", "Encuesta industrial · Volumen físico · Nivel general",
               unidad="Índice 1997=100")),
     (datos("1.15 Enc. industrial", "prod_madera_corcho_excepto_muebles_paja_trenzables",
            "Índice de Obreros Ocupados (IOO). Producción y fabricación de productos d emadera y corcho expto muebles y articulos de materiales trenzables. Anuales",
            "16.1_PMCEM_1997_A_17", "A", "Índices de Obreros Ocupados (IOO)"),
-     esperado("Encuesta industrial",
-              "Encuesta industrial · Obreros ocupados · Madera y corcho, excepto muebles; artículos de paja",
-              "Obreros ocupados", unidad="Índice 1997=100")),
+     trabajo(OBREROS, "Obreros ocupados en la industria · Madera y corcho, excepto muebles; artículos de paja",
+             "Obreros ocupados", unidad="Índice 1997=100")),
     (datos("1.15 Enc. industrial", "fabricacion_maquinaria_aparatos_electronicos",
            "Índice de Salarios por Obrero (ISO). Fabricación maquinaria y aparatos electronicos. Trimestrales",
            "18.2_FMAE_1997_T_13", "T", "Índice de Salario por Obrero (ISO)"),
-     esperado("Encuesta industrial", "Encuesta industrial · Salarios por obrero · Maquinaria y aparatos eléctricos",
-              "Salarios por obrero", unidad="Índice 1997=100")),
+     trabajo("Salarios industriales", "Salario por obrero en la industria · Maquinaria y aparatos eléctricos",
+             "", unidad="Índice 1997=100")),
     (datos("1.15b Enc. industrial Rev.", "nivel_general",
            "Índice de Salarios por Obrero (ISO) (revisado). Índice General. Variaciones interanuales, Trimestrales.",
            "19.1_NG_1997_0_13", "T", "Índices de Obreros Ocupados (IOO) (Revisado)"),
-     esperado("Encuesta industrial", "Encuesta industrial · Obreros ocupados · Nivel general (var. % interanual)",
-              "Obreros ocupados", unidad=PROPORCION)),
+     trabajo(OBREROS, "Obreros ocupados en la industria · Nivel general (var. % interanual)",
+             "Obreros ocupados", unidad=PROPORCION)),
     (datos("1.15b Enc. industrial Rev.", "fabricacion_equipos_aparatos_radio_television_comunicaciones",
            "Índice de Horas Trabajadas (IHT) (revisado). Fabricación equipos y aparatos (radios, televisión y equipos de comunicación) (revisado). Variaciones trimestrales, Trimestrales.",
            "20.2_FEAR_1997_0_13", "T", "Índices de Horas trabajadas (IHT) (Revisado)"),
-     esperado("Encuesta industrial",
-              "Encuesta industrial · Horas trabajadas · Equipos de radio, televisión y comunicaciones (var. % trimestral)",
-              "Horas trabajadas", unidad=PROPORCION)),
+     trabajo(OBREROS, "Horas trabajadas en la industria · Equipos de radio, televisión y comunicaciones (var. % trimestral)",
+             "Horas trabajadas", unidad=PROPORCION)),
     # --- Ventas y productos
     (datos("1.13 Ventas", "automot_nac_imp_total", "Ventas al mercado interno de automotores nacionales e importados total de unidades",
            "38.3_ANIT_1994_M_21"),

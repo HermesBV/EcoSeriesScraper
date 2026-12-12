@@ -9,7 +9,7 @@ from tools.taxonomia import arbol
 
 # La misma huella está en la prueba gemela de la otra versión (SeriesScraper y
 # SeriesMacrov2/scraper). Si cambia el árbol, se cambia en las dos y se actualiza acá.
-HUELLA = "5d3d13d01ab3ab7847492e48618c5e7aebb2ae9953a1e0074ea854e8e79c716d"
+HUELLA = "4eaa32a7947b5733b77ab80d3e6bec3c868fc27c4e5bdd7366310888d7c3cc17"
 
 
 class ArbolTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class ArbolTests(unittest.TestCase):
         self.assertEqual(u("Expectativas", "Encuesta de expectativas de inflación"), ("Precios", "Expectativas de inflación"))
         self.assertEqual(u("Índices de difusión de las exportaciones"), ("Sector externo", "Exportaciones"))
         self.assertEqual(u("Tipo de cambio real", "Ponderadores"), ("Sector externo", "Tipo de cambio real y competitividad"))
-        self.assertEqual(u("Encuesta industrial", "Obreros ocupados"), ("Trabajo e ingresos", "Empleo registrado"))
+        self.assertEqual(u("Obreros ocupados y horas trabajadas en la industria"), ("Trabajo e ingresos", "Empleo registrado"))
         self.assertEqual(u("IPC", "Estados Unidos", "", "fred-cpiaucsl"),
                          ("Economía internacional", "Estados Unidos y tasas internacionales"))
         self.assertEqual(u("Actividad Provincial"), ("Actividad y producto", "Actividad mensual"))

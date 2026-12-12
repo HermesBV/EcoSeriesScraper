@@ -671,6 +671,10 @@ def _ucii(version: str = ""):
 # ===================================================================================================
 ENCUESTA = "Encuesta industrial"
 BASE_ENCUESTA = indice(1997)   # la base sale del ID de datos.gob.ar («…_1997_…»)
+VERSION_ENCUESTA = "Encuesta industrial base 1997"
+# Indicadores de trabajo donde van los obreros, las horas y los salarios de la encuesta.
+OBREROS_IND = "Obreros ocupados y horas trabajadas en la industria"
+SALARIOS_IND = "Salarios industriales"
 
 # Rubros (divisiones de la CIIU rev. 3) sin «Fabricación de» y abreviados para que el nombre con la
 # medida no pase los 120 caracteres.
@@ -731,7 +735,20 @@ def _encuesta(serie: Serie) -> Clasificacion | None:
         medidas, unidad = ((INTERANUAL,) if variaciones[-1].lower() == "interanuales" else (TRIMESTRAL,)), PROPORCION
     else:
         medidas, unidad = (), BASE_ENCUESTA
-    return _crear(ENCUESTA, (medida, rubro), medidas, nivel3=medida, unidad=unidad)
+    if medida == "Volumen físico":
+        return _crear(ENCUESTA, (medida, rubro), medidas, unidad=unidad)
+    # Obreros, horas y salarios son conceptos de trabajo: van con los de la encuesta mensual
+    # (un indicador por concepto), como versión histórica.
+    if medida == "Salarios por obrero":
+        indicador, nombre = SALARIOS_IND, "Salario por obrero en la industria"
+        nivel5 = ""
+    else:
+        indicador = OBREROS_IND
+        nombre = "Obreros ocupados en la industria" if medida == "Obreros ocupados" else "Horas trabajadas en la industria"
+        nivel5 = medida
+    return Clasificacion(tema="Trabajo e ingresos", indicador=indicador,
+                         nombre=con_medida(unir(nombre, rubro), ", ".join(medidas)),
+                         cobertura="Series históricas", apertura=VERSION_ENCUESTA, medida=nivel5, unidad=unidad)
 
 
 # ===================================================================================================

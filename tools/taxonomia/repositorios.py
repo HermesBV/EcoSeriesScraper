@@ -1,7 +1,8 @@
 """Repositorios: la misma serie publicada por más de un canal, y cuál se prefiere.
 
 Dos series son la misma sólo si coinciden sus metadatos (la clave de concepto: indicador,
-nombre, frecuencia, unidad, transformación, ajuste, base de precios y geografía) **y** sus
+nombre, frecuencia, transformación, ajuste, base de precios, geografía, tipo de medida, moneda
+y escala; no la unidad, que cada canal escribe a su modo) **y** sus
 valores en el período común. De cada grupo se prefiere, en este orden, la que está al día,
 la del organismo productor (descarga directa del que la produce) y la más larga.
 
@@ -21,8 +22,8 @@ from collections.abc import Callable, Iterable
 import pandas as pd
 
 COLUMNAS = ("Clave de concepto", "Repositorios", "Preferida")
-CAMPOS_CLAVE = ("Área", "Nombre serie", "Frecuencia", "Unidad", "Transformación", "Ajuste",
-                "Base de precios", "Geografía")
+CAMPOS_CLAVE = ("Área", "Nombre serie", "Frecuencia", "Transformación", "Ajuste", "Base de precios",
+                "Geografía", "Tipo de medida", "Moneda", "Escala")
 # Coincidencia de valores: al menos MINIMO_COMUNES fechas en común y, de ellas, una
 # proporción PROPORCION que difiere en menos que la tolerancia (absoluta para el redondeo de
 # la publicación y relativa para las cifras grandes). Admite que un canal no haya tomado
@@ -74,6 +75,13 @@ def en_pausa(fila: dict) -> bool:
             or "secretaria de hacienda" in texto("Responsable dataset"))
 
 
+def _en_porcentaje(serie: pd.Series, unidad: object) -> pd.Series:
+    """Una proporción (1 = 100 %) se lleva a porcentaje para compararla con la que viene en %."""
+    if _plano(unidad).startswith("proporcion (1 = 100"):
+        return pd.to_numeric(serie, errors="coerce") * 100
+    return serie
+
+
 def _del_productor(fila: dict) -> bool:
     """Bajada de la publicación del organismo, no de un portal que la republica."""
     return str(fila.get("Canal") or "") == "Descarga directa"
@@ -122,7 +130,7 @@ def marcar(inventario: pd.DataFrame, leer: Lector) -> pd.DataFrame:
             continue
         for i, columna in zip(posiciones, columnas):
             if columna in leidas:
-                valores[i] = leidas[columna]
+                valores[i] = _en_porcentaje(leidas[columna], filas[i].get("Unidad"))
     repositorios: dict[int, list[int]] = {}
     for posiciones in candidatos.values():
         for componente in _iguales_entre_si([i for i in posiciones if i in valores], valores):

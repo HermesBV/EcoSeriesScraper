@@ -44,6 +44,10 @@ EXCLUIDOS = {"datos.gob.ar"}
 # en 2026 y el de 2026 recién en 2027).
 TOLERANCIA = {"D": 30, "S": 300, "M": 75, "T": 280, "A": 800}
 TOLERANCIA_CODIGO = {("mch-sipa", "M"): 150, ("mch-ripte", "M"): 110,
+                     # Mensuales que el INDEC difunde a los 80-90 días: el dato de septiembre
+                     # sigue siendo el último hasta que sale octubre, a fines de diciembre.
+                     ("indec-emae", "M"): 115, ("indec-supermercados", "M"): 115, ("indec-salarios", "M"): 115,
+                     ("iiep-actividad-provincial", "M"): 115,
                      # El dato anual del Banco Mundial de un año llega a mediados del año siguiente o más tarde.
                      ("bm-inflacion", "A"): 900}
 DIFUSION_SIN_HORA = time(23, 59)  # Una difusión sin hora cuenta como salida al final del día.

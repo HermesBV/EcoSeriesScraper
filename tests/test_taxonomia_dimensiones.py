@@ -83,7 +83,14 @@ class AlDiaTests(unittest.TestCase):
             "Frecuencia": ["M", "M", "M", "D", "A"],
             "Fecha fin": ["2026-10-01", "2026-09-01", "2026-08-01", None, "2025-01-01"],
         })
-        self.assertEqual(al_dia(inventario, hoy), ["Sí", "No", "Sí", "No", "Sí"])
+        self.assertEqual(al_dia(inventario, hoy, {}), ["Sí", "No", "Sí", "No", "Sí"])
+
+    def test_con_calendario_vale_el_ultimo_periodo_publicado(self):
+        hoy = pd.Timestamp("2026-12-12")
+        inventario = pd.DataFrame({"Código fuente": ["indec-emae", "indec-emae"], "Frecuencia": ["M", "M"],
+                                   "Fecha fin": ["2026-09-01", "2026-08-01"]})
+        publicados = {("indec-emae", "M"): pd.Timestamp("2026-09-01")}
+        self.assertEqual(al_dia(inventario, hoy, publicados), ["Sí", "No"])
 
 
 if __name__ == "__main__":

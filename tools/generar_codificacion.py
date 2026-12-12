@@ -231,16 +231,21 @@ def _normalize_inventory(inventory: pd.DataFrame, current: pd.DataFrame | None =
     )
 
 
-def al_dia(inventario: pd.DataFrame, hoy: pd.Timestamp | None = None) -> list[str]:
-    """«Sí» si el último dato no supera el rezago normal de su fuente y frecuencia.
+def al_dia(inventario: pd.DataFrame, hoy: pd.Timestamp | None = None,
+           publicados: dict[tuple[str, str], pd.Timestamp] | None = None) -> list[str]:
+    """«Sí» si la serie tiene el último período publicado o, sin calendario, si su último dato no
+    supera el rezago normal de su fuente y frecuencia (tolerancias de ``tools/calendario``).
 
-    Usa las tolerancias de ``tools/calendario`` (días desde el comienzo del último período).
+    ``publicados``: (código fuente, frecuencia) -> último período difundido, de
+    ``calendario/estado.json`` (la corrida anterior); por omisión se lee de ahí.
     """
     try:
         from .calendario import TOLERANCIA, TOLERANCIA_CODIGO
     except ImportError:  # suelto, como script
         from calendario import TOLERANCIA, TOLERANCIA_CODIGO
     hoy = (hoy or pd.Timestamp.now()).normalize()
+    if publicados is None:
+        publicados = periodos_publicados()
     fines = pd.to_datetime(inventario["Fecha fin"], errors="coerce")
     resultado = []
     for codigo, frecuencia, fin in zip(inventario["Código fuente"], inventario["Frecuencia"], fines):
@@ -248,9 +253,29 @@ def al_dia(inventario: pd.DataFrame, hoy: pd.Timestamp | None = None) -> list[st
             resultado.append("No")
             continue
         frecuencia = str(frecuencia).strip()
+        publicado = publicados.get((str(codigo), frecuencia))
+        if publicado is not None and fin >= publicado:
+            resultado.append("Sí")
+            continue
         tolerancia = TOLERANCIA_CODIGO.get((str(codigo), frecuencia), TOLERANCIA.get(frecuencia, 75))
         resultado.append("Sí" if (hoy - fin).days <= tolerancia else "No")
     return resultado
+
+
+def periodos_publicados(ruta: Path | None = None) -> dict[tuple[str, str], pd.Timestamp]:
+    """Último período que difundió cada fuente según su calendario (``calendario/estado.json``)."""
+    import json
+    ruta = ruta or Path(__file__).resolve().parents[1] / "calendario" / "estado.json"
+    try:
+        fuentes = json.loads(ruta.read_text(encoding="utf-8")).get("fuentes", [])
+    except (OSError, ValueError):
+        return {}
+    publicados = {}
+    for fila in fuentes:
+        periodo = (fila.get("publicado") or {}).get("periodo")
+        if fila.get("metodo") == "calendario" and periodo:
+            publicados[(str(fila.get("codigo")), str(fila.get("frecuencia")))] = pd.Timestamp(periodo)
+    return publicados
 
 
 def _conservar_rangos_historicos(data: pd.DataFrame, current: pd.DataFrame) -> pd.DataFrame:

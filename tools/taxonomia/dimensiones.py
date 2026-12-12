@@ -61,7 +61,7 @@ TIPO_POR_MEDIDA = (
     (r"^(entradas netas|transacciones financieras|revalorizaciones|otras variaciones de volumen|"
      r"efecto precio|efecto tipo de cambio|monto operado)", "Flujo"),
     (r"^(tna|tea|tasa |rendimiento)", "Tasa"),
-    (r"^(cotizacion|valor tecnico|valor de mercado|valor nominal)", "Precio"),
+    (r"^(cotizacion|valor tecnico)", "Precio"),
     (r"^(cantidad|toneladas|superficie sembrada|uteq)", "Cantidad"),
     (r"^(duracion modificada|vida promedio|plazo promedio)", "Otro"),
 )
@@ -139,6 +139,42 @@ _MESES = {"enero": "ene", "febrero": "feb", "marzo": "mar", "abril": "abr", "may
           "diciembre": "dic"}
 
 
+_MESES_CORTOS = {m[:3]: m[:3] for m in ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+                                          "septiembre", "octubre", "noviembre", "diciembre")} | {"set": "sep"}
+_BASE_EN_TEXTO = (
+    re.compile(r"base\s*100\s*=\s*([a-z]{3})[a-z]*[\s.-]*(\d{2,4})\b"),
+    re.compile(r"base\s*:?\s*([a-z]{3})[a-z]*[\s.-]*(?:de\s+)?(\d{4})\s*(?:=\s*100)?"),
+    re.compile(r"base\s*:?\s*()(\d{4})\s*(?:=\s*100)?\b"),
+    re.compile(r"\b()((?:19|20)\d{2})\s*=\s*100\b"),
+)
+
+
+# Hojas cuya base no está escrita en ningún campo de la serie (IPC del INDEC).
+BASE_POR_TEXTO = (
+    ("indices ipc cobertura nacional", "dic-2016=100"),
+    ("ipc gba abril 2016-mayo 2017", "abr-2016=100"),
+)
+
+
+def base_en_texto(texto: str) -> str:
+    """Base de un índice dicha en el texto de la fuente («base diciembre 2016=100», «Índice base 100 = Ene-09»)."""
+    texto = _plano(texto)
+    for clave, base in BASE_POR_TEXTO:
+        if clave in texto:
+            return base
+    for patron in _BASE_EN_TEXTO:
+        hallado = patron.search(texto)
+        if not hallado:
+            continue
+        mes, anio = hallado.groups()
+        if mes and mes not in _MESES_CORTOS:
+            continue
+        if len(anio) == 2:
+            anio = ("19" if int(anio) > 50 else "20") + anio
+        return f"{_MESES_CORTOS[mes]}-{anio}=100" if mes else f"{anio}=100"
+    return ""
+
+
 def base_del_indice(unidad: str) -> str:
     texto = " ".join((unidad or "").split())
     hallado = re.search(r"(?:índice|indice|coeficiente)\s*(?:base\s*)?\(?([^()]*?=\s*1(?:00)?)\)?$", texto, re.I)
@@ -165,8 +201,31 @@ INDICADORES_PRECIO = frozenset({
     "Canastas básicas", "Precios FOB oficiales", "Precios de cigarrillos",
     "Precios internacionales de productos básicos", "Tipo de cambio nominal", "Títulos públicos",
     "Remuneraciones del empleo registrado", "RIPTE", "Salario mínimo y haberes", "Salarios industriales",
-    "Distribución del ingreso", "Dólar futuro", "Coeficientes de actualización",
+    "Distribución del ingreso", "Dólar futuro", "Coeficientes de actualización", "IPC",
 })
+# (indicador, cobertura) -> tipo de medida, antes que las listas por indicador.
+TIPO_POR_COBERTURA = {
+    ("Inversión extranjera directa (BCRA)", "Flujos"): "Flujo",
+    ("Inversión extranjera directa (BCRA)", "Renta"): "Flujo",
+    ("Base monetaria", "Factores de explicación"): "Flujo",
+    ("Reservas internacionales", "Variación diaria"): "Flujo",
+}
+# Partes del nombre que dicen el tipo de medida, antes que las listas por indicador.
+TIPO_POR_NOMBRE = (
+    (r"por metro cuadrado|por m2|por operacion|por boca", "Cociente"),
+    (r"^precio promedio", "Precio"),
+)
+# Indicadores cuyas series de nivel son flujos: sus variaciones se miden sobre un flujo.
+INDICADORES_FLUJO = frozenset({
+    "PIB", "Recaudación tributaria", "Intercambio comercial argentino", "Ventas en supermercados",
+    "Ventas en autoservicios mayoristas", "Ventas en centros de compras", "Balanza de pagos",
+    "Cuenta ahorro-inversión-financiamiento (base caja)", "Cuenta ahorro-inversión-financiamiento (base devengado)",
+    "Informe mensual de ingresos y gastos (IMIG)", "Gasto público consolidado", "Balance cambiario",
+})
+# Variables del REM según lo que miden (la segunda parte del nombre).
+TIPO_REM = {"pib": "Flujo", "exportaciones": "Flujo", "importaciones": "Flujo",
+            "resultado primario del sector publico no financiero": "Flujo", "tipo de cambio nominal": "Precio",
+            "tasa de interes": "Tasa", "tasa de desocupacion abierta": "Tasa", "ipc": "Índice", "ipc nucleo": "Índice"}
 # Indicadores cuyos porcentajes son tasas (y no participaciones).
 INDICADORES_TASA = frozenset({
     "Tasas del mercado de trabajo (EPH)", "Pobreza e indigencia", "Tasas de interés", "Mercado de call y pases",
@@ -178,12 +237,17 @@ INDICADORES_TASA = frozenset({
 
 # Indicadores con series que la fuente publica sin unidad: tipo de medida que se les da.
 TIPO_SIN_UNIDAD = {"Índices bursátiles": "Índice", "Brasil": "Índice", "Salarios industriales": "Precio"}
+# Ajuste que dice la unidad (la actividad provincial se arma con letras desestacionalizadas).
+_AJUSTE_EN_UNIDAD = ((r"desestacionalizad", "Desestacionalizada"), (r"tendencia-ciclo", "Tendencia-ciclo"))
 
 _CONSTANTE = re.compile(
     r"precios? constantes?|pesos? constantes?|moneda constante|valores? constantes?|"
     r"a precios de (?:19|20)\d{2}|volumen encadenado|\b(?:pib|vab|vbp) real\b")
 _DE_ANIO = re.compile(r"\bde (?:19|20)\d{2}\b")
-_REAL = re.compile(r"\breal(?:es)?\b|deflactad")
+# «Real» de un concepto deflactado (salario real), no de «inversión real» ni «garantía real».
+_REAL = re.compile(r"\b(?:salario|salarios|remuneracion|remuneraciones|ingreso|ingresos|haber|haberes|"
+                   r"jubilacion|consumo|gasto)(?: \w+)? reales?\b|deflactad")
+_CORRIENTE = re.compile(r"precios? corrientes?|pesos? corrientes?|moneda corriente|valores? corrientes?")
 
 
 @dataclass(frozen=True)
@@ -200,7 +264,7 @@ class Medicion:
         return VALORACION[self.base_precios]
 
 
-def medir(nombre: str, unidad: str, indicador: str, contexto: str = "") -> Medicion:
+def medir(nombre: str, unidad: str, indicador: str, contexto: str = "", cobertura: str = "") -> Medicion:
     """Dimensiones de medida de una serie, desde su nombre, su unidad y su indicador.
 
     ``contexto``: texto de la fuente (nombre de origen, descripción, título del dataset) que
@@ -209,11 +273,15 @@ def medir(nombre: str, unidad: str, indicador: str, contexto: str = "") -> Medic
     partes = medida_del_nombre(nombre)
     unidad_plana = _plano(unidad)
     transformacion = _primera(TRANSFORMACION_POR_MEDIDA, partes) or "Nivel"
-    ajuste = _primera(AJUSTE_POR_MEDIDA, partes) or "Original"
+    ajuste = _primera(AJUSTE_POR_MEDIDA, partes) or _primera(_AJUSTE_EN_UNIDAD, (unidad_plana,)) or "Original"
     la_moneda = moneda(unidad, partes)
     monetaria = la_moneda in ("Moneda nacional", "Dólares", "Otra moneda")
 
     tipo = _primera(TIPO_POR_MEDIDA, partes)
+    if tipo is None and indicador == "Títulos públicos" and any(p.startswith(("valor nominal", "valor de mercado")) for p in partes):
+        tipo = "Precio"
+    if tipo is None and transformacion == "Nivel":
+        tipo = TIPO_POR_COBERTURA.get((indicador, cobertura)) or _primera(TIPO_POR_NOMBRE, (_plano(nombre).split(" · ")[0], _plano(nombre)))
     if not unidad_plana and indicador in TIPO_SIN_UNIDAD:
         tipo = TIPO_SIN_UNIDAD[indicador]
         la_moneda = "Moneda nacional" if tipo == "Precio" else NO_APLICA
@@ -245,15 +313,17 @@ def medir(nombre: str, unidad: str, indicador: str, contexto: str = "") -> Medic
         else:
             tipo = SIN_CLASIFICAR
     if transformacion != "Nivel" and tipo in ("Participación", "Tasa") and unidad_plana.startswith(("%", "proporcion")):
-        # Una variación porcentual no es una tasa ni una participación: se mide sobre la serie de nivel.
-        tipo = "Índice" if indicador not in INDICADORES_SALDO | INDICADORES_PRECIO else (
-            "Saldo" if indicador in INDICADORES_SALDO else "Precio")
+        # Una variación porcentual no es una tasa ni una participación: el tipo es el de la serie de nivel.
+        tipo = _tipo_del_nivel(nombre, indicador, cobertura)
 
     contexto_plano = _plano(" ".join((nombre, unidad, contexto)))
     if any(parte.startswith("precios constantes") for parte in partes) or _DE_ANIO.search(unidad_plana) and monetaria:
         base = "Constantes"
+    elif tipo in ("Tasa", "Participación", "Porcentaje del PIB", "Cociente"):
+        base = NO_APLICA
     elif monetaria or tipo == "Flujo" and la_moneda != NO_APLICA:
-        if _CONSTANTE.search(contexto_plano):
+        # Constantes sólo si la fuente lo dice y no dice también «corrientes» (un cuadro con las dos).
+        if _CONSTANTE.search(contexto_plano) and not _CORRIENTE.search(contexto_plano):
             base = "Constantes"
         elif _REAL.search(_plano(nombre)):
             base = "Deflactado"
@@ -264,8 +334,29 @@ def medir(nombre: str, unidad: str, indicador: str, contexto: str = "") -> Medic
     la_escala = escala(unidad)
     if not unidad_plana and indicador in TIPO_SIN_UNIDAD:
         la_escala = "Unidades" if tipo == "Precio" else NO_APLICA
-    return Medicion(transformacion, tipo, ajuste, base, la_moneda, la_escala,
-                    base_del_indice(unidad) if tipo == "Índice" or unidad_plana.startswith(("indice", "coeficiente")) else "")
+    base_indice = ""
+    if tipo == "Índice" or unidad_plana.startswith(("indice", "coeficiente")):
+        base_indice = base_del_indice(unidad)
+        if not base_indice and transformacion == "Nivel" and unidad_plana.startswith("indice"):
+            base_indice = base_en_texto(contexto)
+    return Medicion(transformacion, tipo, ajuste, base, la_moneda, la_escala, base_indice)
+
+
+def _tipo_del_nivel(nombre: str, indicador: str, cobertura: str) -> str:
+    """Tipo de medida de la serie de nivel de la que sale una variación."""
+    if indicador == "Expectativas":
+        partes = _plano(nombre).split(" · ")
+        variable = re.sub(r"\s*\(.*$", "", partes[1]) if len(partes) > 1 else ""
+        return TIPO_REM.get(variable, "Índice")
+    if (indicador, cobertura) in TIPO_POR_COBERTURA:
+        return TIPO_POR_COBERTURA[(indicador, cobertura)]
+    if indicador in INDICADORES_SALDO:
+        return "Saldo"
+    if indicador in INDICADORES_PRECIO - {"IPC"}:
+        return "Precio"
+    if indicador in INDICADORES_FLUJO:
+        return "Flujo"
+    return "Índice"
 
 
 # --- Geografía ---------------------------------------------------------------
@@ -276,8 +367,10 @@ PROVINCIAS = (
     "Salta", "San Juan", "San Luis", "Santa Cruz", "Santa Fe", "Santiago del Estero", "Tierra del Fuego",
     "Tucumán",
 )
-ALIAS_PROVINCIAS = {"CABA": "Ciudad Autónoma de Buenos Aires", "Tierra del Fuego, Antártida e Islas del Atlántico Sur":
-                    "Tierra del Fuego", "Resto de Buenos Aires": "Buenos Aires"}
+ALIAS_PROVINCIAS = {"CABA": "Ciudad Autónoma de Buenos Aires", "Capital Federal": "Ciudad Autónoma de Buenos Aires",
+                    "Tierra del Fuego, Antártida e Islas del Atlántico Sur": "Tierra del Fuego",
+                    "Provincia de Buenos Aires": "Buenos Aires", "Provincia de Buenos Aires (total)": "Buenos Aires",
+                    "Resto de Buenos Aires": "Resto de Buenos Aires"}
 REGIONES = ("GBA", "Pampeana", "Noreste", "Noroeste", "Cuyo", "Patagonia")
 ALIAS_REGIONES = {"Gran Buenos Aires": "GBA", "Región GBA": "GBA"}
 AGLOMERADOS = (
@@ -289,6 +382,7 @@ AGLOMERADOS = (
     "Mar del Plata – Batán", "Río Cuarto", "San Nicolás – Villa Constitución", "Rawson – Trelew",
     "Viedma – Carmen de Patagones", "Total aglomerados del interior", "Partidos del conurbano",
 )
+ALIAS_AGLOMERADOS = {"24 partidos del Gran Buenos Aires": "Partidos del GBA", "24 partidos del GBA": "Partidos del GBA"}
 # Indicadores cuyos datos son de otros países: la geografía es el país (cobertura o nombre).
 INDICADORES_DEL_MUNDO = frozenset({
     "Cuenta corriente por país", "Inversión extranjera directa en el mundo", "Brasil",
@@ -299,14 +393,13 @@ GEOGRAFIA_POR_INDICADOR = {
     "Brasil": ("País", "Brasil"),
     "Rendimiento de los bonos del Tesoro de Estados Unidos": ("País", "Estados Unidos"),
     "Brotes de inflación alta": ("Mundo y bloques", "Mundo"),
-    "Tasas de interés internacionales": ("Mundo y bloques", "Mundo"),
 }
 # Indicadores de encuestas por aglomerado: «Corrientes», «Salta» o «Formosa» son aglomerados.
 INDICADORES_POR_AGLOMERADO = frozenset({
     "Tasas del mercado de trabajo (EPH)", "Población según condición de actividad (EPH)", "Pobreza e indigencia",
     "Distribución del ingreso",
 })
-BLOQUES = ("Mundo", "Total de países y regiones", "UE-28", "Unión Europea", "Mercosur")
+BLOQUES = ("Mundo", "Total de países y regiones", "UE-28", "Unión Europea", "Mercosur", "Zona Euro")
 
 
 def geografia(nombre: str, indicador: str, cobertura: str, fuente: str) -> tuple[str, str]:
@@ -333,8 +426,8 @@ def geografia(nombre: str, indicador: str, cobertura: str, fuente: str) -> tuple
             return "Región", ALIAS_REGIONES.get(segmento, segmento)
         if segmento in PROVINCIAS or segmento in ALIAS_PROVINCIAS:
             return "Provincia", ALIAS_PROVINCIAS.get(segmento, segmento)
-        if segmento in AGLOMERADOS:
-            return "Aglomerado", segmento
+        if segmento in AGLOMERADOS or segmento in ALIAS_AGLOMERADOS:
+            return "Aglomerado", ALIAS_AGLOMERADOS.get(segmento, segmento)
     if cobertura in REGIONES:
         return "Región", cobertura
     return "Total país", "Argentina"
