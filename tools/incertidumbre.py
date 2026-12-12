@@ -211,6 +211,10 @@ def xEpu(epu: pd.DataFrame, sustitutos: dict[pd.Timestamp, float] | None = None)
 
 # ----------------------------------------------------------------------------- Google Trends
 
+# Debajo de esto, el empalme de un término de Google Trends se avisa (entre dos descargas se vio 0,71).
+R2_MINIMO_EMPALME = 0.6
+
+
 def empalmarTrends(historia: pd.Series, nueva: pd.Series, meses: int = 60) -> pd.Series:
     """Lleva una descarga nueva de un término a la escala de la historia y la usa después de ella.
 
@@ -223,6 +227,12 @@ def empalmarTrends(historia: pd.Series, nueva: pd.Series, meses: int = 60) -> pd
     if comunes.empty or float((comunes["n"] ** 2).sum()) == 0:
         return historia.copy()
     razon = float((comunes["h"] * comunes["n"]).sum() / (comunes["n"] ** 2).sum())
+    residuo = comunes["h"] - razon * comunes["n"]
+    r2 = 1 - float((residuo ** 2).sum()) / float(((comunes["h"] - comunes["h"].mean()) ** 2).sum() or 1.0)
+    if len(comunes) >= 24 and r2 < R2_MINIMO_EMPALME:
+        # El muestreo de Trends puede cambiar mucho una descarga: la razón sigue, pero queda avisado.
+        print(f"AVISO incertidumbre: el empalme de Google Trends «{nueva.name}» es flojo (R² {r2:.2f} en los "
+              f"últimos {len(comunes)} meses)", flush=True)
     ultimo = historia.dropna().index.max()
     return pd.concat([historia.loc[:ultimo], razon * nueva.loc[nueva.index > ultimo]]).sort_index()
 

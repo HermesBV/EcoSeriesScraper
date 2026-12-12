@@ -292,7 +292,8 @@ def correr_todo(modulos: list[str], args) -> None:
     else:
         estado = {
             "Inicio": time.strftime(corrida.FORMATO_HORA),
-            "Código": version_codigo(),
+            # Con «git » adelante: un hash todo dígitos (2346097) quedaba guardado como número.
+            "Código": f"git {version_codigo()}",
             "Python": f"{platform.python_version()} en {sys.platform}",
             "Paquetes faltantes": ", ".join(faltan) or "ninguno",
             "Último lote escrito": "",

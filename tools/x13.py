@@ -39,7 +39,7 @@ SHA256_TARBALL = "116642e2e9508963a541634e806e11197a4a7c24b64d0abd70f8dac9204e96
 MIEMBRO_TARBALL = "x13as/x13as_html"
 SHA256_BINARIO = "d9acc3214b21428ef4b4356d8118e5a97a2e7dc2d08d570d2642068c92dc1d1c"
 NOMBRE_BINARIO = "x13as_html"
-PROCESOS_MAXIMOS = 4
+PROCESOS_MAXIMOS = 2
 
 # Spec que escribe seasonal 1.11.0 para seas(x) por defecto (x13_prepare + consist_spclist +
 # deparse_spclist), verificado con print(m$spc) en R. Los print/save extra no cambian los números.

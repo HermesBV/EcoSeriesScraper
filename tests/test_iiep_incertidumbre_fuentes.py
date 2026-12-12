@@ -103,6 +103,21 @@ class TransformacionesTests(unittest.TestCase):
         empalmada = inc.empalmarTrends(historia, nueva)
         self.assertEqual(empalmada.tolist(), [10.0, 20.0, 30.0, 40.0, 50.0])
 
+    def test_un_empalme_flojo_de_trends_queda_avisado(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+        meses = pd.date_range("2021-01-01", periods=36, freq="MS")
+        historia = pd.Series(np.r_[np.tile([10.0, 50.0], 17), [np.nan, np.nan]], index=meses)
+        nueva = pd.Series(np.tile([50.0, 10.0], 18), index=meses, name="estres")   # al revés de la historia
+        salida = io.StringIO()
+        with redirect_stdout(salida):
+            inc.empalmarTrends(historia, nueva)
+        self.assertIn("AVISO incertidumbre: el empalme de Google Trends «estres» es flojo", salida.getvalue())
+        bien = io.StringIO()
+        with redirect_stdout(bien):
+            inc.empalmarTrends(historia, (historia * 0.5).fillna(20.0).rename("estres"))
+        self.assertEqual(bien.getvalue(), "")
+
     def test_ipc_empalma_historia_e_indec(self) -> None:
         historia = _mensual([0.01, 0.02], inicio="2016-11-01")
         indec = inc.variacionMensual(_mensual([100.0, 103.0, 106.09], inicio="2016-12-01"))
