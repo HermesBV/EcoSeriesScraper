@@ -48,6 +48,7 @@
 - Conservar los IDs nativos de `API_Series`; para columnas sin correspondencia usar un ID estable basado en hoja y columna.
 - `scraper_BCRA_tasas_depositos.py` administra las 19 hojas de datos de `pas2026.xls`.
 - En `pas2026.xls`, identificar cada serie con `hoja|código publicado`, porque los códigos se repiten entre hojas.
+- Pendiente (decisión de Hermes, 12/12/2026): la historia de bcra-pas desde 1993 (libros anuales `pasAAAA.xls`) está sólo en la v2 (SeriesMacrov2, `PRIMER_ANIO`); en la v1 se dejó afuera porque la v1 puede deprecarse pronto y `BD.xlsx` pasaría de ~42 a ~76 MB. Si la v1 sigue, se trae como en la v2 (rama `taxonomia-pas` de este repo).
 - `scraper_BCRA_com3500.py`, `scraper_BCRA_bandas_cambiarias.py` y `scraper_BCRA_mercado_cambios.py` administran sus respectivos libros oficiales.
 - El generador conserva la clasificación de series existentes por (`Código fuente`, `ID`) y la hereda para nuevas series del mismo dataset.
 - `scraper_BCRA_comunicaciones.py` no se usa en este repositorio: `main.py` lo excluye y sus documentos no se publican en SeriesMacro. Se conserva porque lo usa otro repositorio; no eliminarlo.
