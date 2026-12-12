@@ -38,8 +38,11 @@ LECTORES: dict[str, Callable[[date], Lectura]] = {
 }
 # Códigos sin un productor único (el catálogo de datos.gob.ar reúne decenas).
 EXCLUIDOS = {"datos.gob.ar"}
-# Días desde el comienzo del último período en base hasta considerarlo atrasado.
-TOLERANCIA = {"D": 30, "S": 30, "M": 75, "T": 200, "A": 500}
+# Días desde el comienzo del último período en base hasta considerarlo atrasado: el largo
+# del período siguiente más el rezago habitual de publicación. Un semestre, un trimestre o un
+# año siguen al día hasta que debería haber salido el siguiente (el dato anual de 2025 sale
+# en 2026 y el de 2026 recién en 2027).
+TOLERANCIA = {"D": 30, "S": 300, "M": 75, "T": 280, "A": 800}
 TOLERANCIA_CODIGO = {("mch-sipa", "M"): 150, ("mch-ripte", "M"): 110,
                      # El dato anual del Banco Mundial de un año llega a mediados del año siguiente o más tarde.
                      ("bm-inflacion", "A"): 900}

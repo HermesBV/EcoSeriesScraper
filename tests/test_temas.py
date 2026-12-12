@@ -7,8 +7,11 @@ from tools.temas import TEMAS, normalizar_tema, unificar_tema_reservas
 
 
 class TemasTests(unittest.TestCase):
-    def test_ocho_temas_y_variantes_conocidas(self):
-        self.assertEqual(len(TEMAS), 8)
+    def test_doce_temas_y_variantes_conocidas(self):
+        self.assertEqual(len(TEMAS), 12)
+        self.assertEqual(normalizar_tema("Actividad"), "Actividad y producto")
+        self.assertEqual(normalizar_tema("Moneda y sistema financiero"), "Dinero y bancos")
+        self.assertEqual(normalizar_tema("Ciclo económico"), "Ciclo económico")
         self.assertEqual(normalizar_tema("Trabajo"), "Trabajo e ingresos")
         self.assertEqual(normalizar_tema("Salarios"), "Trabajo e ingresos")
         self.assertEqual(normalizar_tema("Riesgo país"), "Mercados financieros")

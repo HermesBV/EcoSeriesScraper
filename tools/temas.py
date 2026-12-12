@@ -4,19 +4,14 @@ import re
 
 import pandas as pd
 
-TEMAS = (
-    "Actividad",
-    "Economía internacional",
-    "Finanzas públicas",
-    "Mercados financieros",
-    "Moneda y sistema financiero",
-    "Precios",
-    "Sector externo",
-    "Trabajo e ingresos",
-)
+try:
+    from .taxonomia.arbol import TEMAS, TEMAS_ANTERIORES
+except ImportError:  # suelto, como script (``generar_codificacion.py`` fuera del paquete)
+    from taxonomia.arbol import TEMAS, TEMAS_ANTERIORES
 
 _CANONICOS = {tema.casefold(): tema for tema in TEMAS}
 _ALIAS = {
+    **{anterior.casefold(): actual for anterior, actual in TEMAS_ANTERIORES.items()},
     "riesgo país": "Mercados financieros",
     "salarios": "Trabajo e ingresos",
     "tipo de cambio": "Sector externo",
@@ -37,8 +32,8 @@ def normalizar_tema(value: object) -> str:
     if key in _CANONICOS:
         return _CANONICOS[key]
     raise ValueError(
-        f"Tema no reconocido: {text!r}. Revisar si corresponde a uno de los ocho temas existentes "
-        "antes de ampliar la taxonomía."
+        f"Tema no reconocido: {text!r}. Revisar si corresponde a uno de los temas existentes "
+        "antes de ampliar la taxonomía (tools/taxonomia/arbol.py)."
     )
 
 

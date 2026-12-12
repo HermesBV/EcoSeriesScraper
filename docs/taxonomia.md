@@ -8,11 +8,14 @@ Cada nivel significa siempre lo mismo. La institución no es un nivel: es una co
 
 | Nivel | Columna | Qué es | Ejemplo |
 | --- | --- | --- | --- |
-| 1 | `Tema` | Uno de los ocho temas | Precios |
+| 1 | `Tema` | Uno de los doce temas | Precios |
+| 1.5 | `Subtema` | Subtema del tema (`tools/taxonomia/arbol.py`) | Precios al consumidor |
 | 2 | `Área` | Indicador u operativo estadístico | IPC |
 | 3 | `Subárea 1` | Cobertura o versión del indicador | Nacional |
 | 4 | `Subárea 2` | Apertura | Divisiones |
 | 5 | `Subárea 3` | Segunda apertura o medida, sólo si hace falta | Variación mensual |
+
+Los doce temas y sus subtemas siguen el documento metodológico «Organización de la base de datos del Área Macro» (IIEP, v1.0, noviembre de 2026), con nuestra `Área` como indicador (ver «Árbol de temas»).
 
 Reglas del árbol:
 
@@ -24,6 +27,34 @@ Reglas del árbol:
 6. **La medida no es un nivel por defecto.** Índice, variación mensual e interanual de un mismo concepto conviven en el mismo grupo y se distinguen por el nombre y la unidad. Se usa como nivel 5 sólo cuando el grupo quedaría demasiado grande.
 7. **Vocabulario controlado.** El mismo grupo se escribe igual en todo el árbol («Nivel general», «Divisiones», «Categorías», «Bienes y servicios», «Series históricas»). Los nombres de grupo van en singular o plural según el uso corriente, con mayúscula sólo en la primera palabra y en nombres propios.
 
+## Árbol de temas
+
+`tools/taxonomia/arbol.py` fija, como tablas:
+
+- `TEMAS`: los doce temas, en el orden de la contabilidad de una economía: Actividad y producto, Precios, Trabajo e ingresos, Indicadores empresariales, Sociedad y demografía, Sector externo, Dinero y bancos, Finanzas públicas, Deuda y endeudamiento, Mercados financieros, Ciclo económico y Economía internacional. Los nombres anteriores («Actividad», «Moneda y sistema financiero») se aceptan como alias.
+- `SUBTEMAS` y `PREVISTOS`: los subtemas de cada tema; los previstos todavía no tienen series y la web no muestra un tema ni un subtema vacío.
+- `UBICACION`: cada indicador (`Área`) a su tema y subtema, y `EXCEPCIONES`, las partes de un indicador que van a otro lugar (por cobertura, apertura o fuente): los obreros y las horas de la encuesta industrial van a Trabajo; las exportaciones e importaciones del intercambio comercial, a sus subtemas; la inflación esperada del REM, a Precios, y sus demás variables, a Ciclo económico.
+
+Criterios: un solo indicador por concepto, aunque lo publiquen dos fuentes; un cuadro de la fuente que reúne conceptos distintos se reparte por concepto; las reservas internacionales van a Sector externo (MBP6); los indicadores del IIEP van cada uno a su tema (el organismo productor dice que son del IIEP). Para mover un indicador se cambia su fila; `tests/test_taxonomia_arbol.py` guarda la huella del árbol, que tiene que ser la misma en la v1 (EcoSeriesScraper) y la v2 (SeriesMacrov2). Un indicador sin fila no corta la corrida: queda con subtema «Sin clasificar» y un aviso en `Estado corrida`.
+
+## Origen y dimensiones
+
+La taxonomía calcula, además, columnas que describen cómo está medida cada serie. Se calculan siempre en la taxonomía (nunca en un scraper), sobre el nombre y la unidad ya fijados y los campos de la fuente. Lo que no se puede asignar queda «Sin clasificar» y `aplicar` imprime un `AVISO taxonomía` (que queda en `Estado corrida`); la corrida nunca se corta por un valor nuevo.
+
+| Columna | Valores | De dónde sale |
+| --- | --- | --- |
+| `Organismo productor` | INDEC, BCRA, Ministerio de Economía, IIEP… | `Origen` normalizado (`origen.py`, `PRODUCTORES`); sin `Origen`, la `Institución` |
+| `Canal` | Descarga directa · datos.gob.ar | `Código fuente` |
+| `Transformación` | Nivel · Variación mensual, trimestral, interanual o acumulada · Otra variación · Incidencia · Acumulado | la medida entre paréntesis del nombre (`dimensiones.py`) |
+| `Tipo de medida` | Índice · Saldo · Flujo · Tasa · Porcentaje del PIB · Participación · Precio · Cantidad · Cociente · Otro | la medida, la unidad y el indicador (`INDICADORES_SALDO`, `INDICADORES_PRECIO`, `INDICADORES_TASA`) |
+| `Ajuste` | Original · Desestacionalizada · Tendencia-ciclo | la medida |
+| `Base de precios` | Corrientes · Constantes · Deflactado · No aplica | «precios constantes» en la medida, una unidad «de 2004» o la fuente; lo monetario sin marca es corriente |
+| `Moneda` · `Escala` · `Base del índice` | Moneda nacional, Dólares, Otra moneda · Unidades, Miles, Millones · «2004=100» | la unidad |
+| `Nivel geográfico` · `Geografía` | Total país, Región, Provincia, Aglomerado, País, Mundo y bloques · el lugar | la cobertura y los segmentos del nombre; el país socio (de destino, de origen) no es geografía |
+| `Valoración` | Precios corrientes · Precios constantes · No aplica · No informado | se deriva de `Base de precios` (se conserva por compatibilidad) |
+
+`Al día` lo calcula el generador: «Sí» si el último dato no supera el rezago de su fuente y frecuencia (`TOLERANCIA` y `TOLERANCIA_CODIGO` de `tools/calendario`), nunca con fechas fijas.
+
 ## Nombres de serie
 
 Forma general: **`Indicador · apertura · cobertura (medida)`**, con « · » como separador.
@@ -32,7 +63,7 @@ Forma general: **`Indicador · apertura · cobertura (medida)`**, con « · » c
 - **Dos series que miden lo mismo llevan el mismo nombre**, aunque difieran en institución, frecuencia, período o base. El ITCRB con Estados Unidos del BCRA y el empalmado del IIEP se llaman igual; el IPC mensual y su versión trimestral también.
 - **No van en el nombre**: frecuencia, unidad, base, número de cuadro, rango de años, estado («SERIE DISCONTINUADA»), institución, llamadas de nota («(1)», «1/»). Todo eso tiene su columna.
 - **Cobertura**: se omite cuando es la cobertura natural del indicador (el total nacional). «IPC · Nivel general» es el nacional; «IPC · Nivel general · Cuyo» el regional.
-- **Medida**, entre paréntesis y en minúsculas, sólo cuando la serie no es el nivel del indicador: «(var. % mensual)», «(var. % interanual)», «(var. % acumulada)», «(incidencia)», «(desestacionalizado)», «(tendencia-ciclo)». Se combinan con coma: «(desestacionalizado, var. % mensual)».
+- **Medida**, entre paréntesis y en minúsculas (además va a sus columnas: `Transformación`, `Ajuste`, `Base de precios`), sólo cuando la serie no es el nivel del indicador: «(var. % mensual)», «(var. % interanual)», «(var. % acumulada)», «(incidencia)», «(desestacionalizado)», «(tendencia-ciclo)». Se combinan con coma: «(desestacionalizado, var. % mensual)».
 - **Indicador**: la sigla cuando es la forma corriente (IPC, IPIM, IPIB, IPP, ICC, EMAE, PIB); si no, el nombre corto.
 - **Escritura**: mayúscula inicial y minúsculas, con tildes; siglas y nombres propios con su grafía. Nada EN MAYÚSCULAS ni Con Mayúsculas En Cada Palabra; sin guiones bajos ni códigos de variable.
 - **Aperturas con clasificador**: se usan los nombres del clasificador oficial tal como los publica el organismo (divisiones del IPC del INDEC, que siguen la COICOP; CIIU para ramas de actividad), escritos siempre igual.

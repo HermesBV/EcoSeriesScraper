@@ -21,9 +21,15 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from ..temas import TEMAS
+from .arbol import TEMAS, tema_actual
 
 NIVELES = ("Área", "Subárea 1", "Subárea 2", "Subárea 3")
+# Columnas que calcula la taxonomía además de los niveles: el subtema (``arbol.py``), el
+# origen (``origen.py``) y las dimensiones de medida y geografía (``dimensiones.py``).
+COLUMNAS_TAXONOMIA = (
+    "Subtema", "Organismo productor", "Canal", "Transformación", "Tipo de medida", "Ajuste",
+    "Base de precios", "Moneda", "Escala", "Base del índice", "Nivel geográfico", "Geografía",
+)
 GRUPOS_HEREDADOS = ("Grupo de hojas", "Grupo de series 1", "Grupo de series 2")
 
 
@@ -88,6 +94,8 @@ MODULOS = (
     "inflacion_cronica",
 )
 _REGLAS: tuple | None = None
+
+from . import arbol, dimensiones, origen  # noqa: E402  (no importan este módulo)
 
 
 def _reglas():
@@ -157,7 +165,7 @@ def clasificar(serie: Serie) -> Clasificacion | None:
 
 def validar(clasificacion: Clasificacion, serie: Serie) -> None:
     donde = f"{serie.fuente}::{serie.id}"
-    if clasificacion.tema not in TEMAS:
+    if tema_actual(clasificacion.tema) not in TEMAS:
         raise ValueError(f"{donde}: tema fuera de la taxonomía: {clasificacion.tema!r}")
     if not clasificacion.indicador.strip() or not clasificacion.nombre.strip():
         raise ValueError(f"{donde}: la clasificación necesita indicador y nombre")
@@ -190,7 +198,7 @@ def aplicar(inventario: pd.DataFrame) -> pd.DataFrame:
     # El nombre de la fuente se registra una sola vez, antes de renombrar.
     sin_registro = resultado["Nombre fuente"].isna() | resultado["Nombre fuente"].astype(str).str.strip().eq("")
     resultado.loc[sin_registro, "Nombre fuente"] = resultado.loc[sin_registro, "Nombre serie"]
-    for columna in ("Tema", "Unidad", "Estado", *NIVELES, *GRUPOS_HEREDADOS):
+    for columna in ("Tema", "Unidad", "Estado", "Valoración", *NIVELES, *GRUPOS_HEREDADOS, *COLUMNAS_TAXONOMIA):
         if columna not in resultado:
             resultado[columna] = None
         resultado[columna] = resultado[columna].astype(object)
@@ -212,8 +220,12 @@ def aplicar(inventario: pd.DataFrame) -> pd.DataFrame:
             fin = pd.to_datetime(fila.get("Fecha fin"), errors="coerce")
             reciente = pd.notna(fin) and fin >= pd.Timestamp.now().normalize() - pd.DateOffset(years=3)
             resultado.at[indice, "Estado"] = "VIGENTE" if reciente else "CERRADA"
+        resultado.at[indice, "Organismo productor"] = origen.productor(
+            _texto(fila.get("Origen")), _texto(fila.get("Institución")))
+        resultado.at[indice, "Canal"] = origen.canal(serie.fuente)
         clasificacion = clasificar(serie)
         if clasificacion is None:
+            _dimensiones(resultado, indice, fila)
             continue
         resultado.at[indice, "Tema"] = clasificacion.tema
         resultado.at[indice, "Nombre serie"] = clasificacion.nombre
@@ -229,4 +241,57 @@ def aplicar(inventario: pd.DataFrame) -> pd.DataFrame:
         # Los grupos derivados de títulos y hojas ya no hacen falta: el árbol sale de los niveles.
         for columna in GRUPOS_HEREDADOS:
             resultado.at[indice, columna] = None
+        _dimensiones(resultado, indice, fila)
+    _avisar(resultado)
     return resultado
+
+
+def sin_clasificar(resultado: pd.DataFrame) -> dict[str, int]:
+    """Series publicadas sin subtema, sin organismo conocido o con una dimensión sin asignar."""
+    publicadas = resultado[resultado["Estado"].astype(str).ne(EXCLUIDA)]
+    conteo = {}
+    for columna in ("Subtema", "Transformación", "Tipo de medida", "Base de precios", "Moneda", "Escala"):
+        n = int(publicadas[columna].astype(str).eq(arbol.SIN_CLASIFICAR).sum())
+        if n:
+            conteo[columna] = n
+    n = sum(not origen.conocido(_texto(valor)) for valor in publicadas.get("Origen", ()))
+    if n:
+        conteo["Organismo productor"] = n
+    return conteo
+
+
+def _avisar(resultado: pd.DataFrame) -> None:
+    """Lo que no se pudo asignar no corta la corrida: queda en «Estado corrida» como aviso."""
+    conteo = sin_clasificar(resultado)
+    if conteo:
+        detalle = ", ".join(f"{columna} {n}" for columna, n in conteo.items())
+        print(f"AVISO taxonomía: series sin clasificar ({detalle}); "
+              "revisar con python -m tools.taxonomia.revisar", flush=True)
+
+
+def _dimensiones(resultado: pd.DataFrame, indice, fila: dict) -> None:
+    """Tema, subtema, valoración y dimensiones, sobre el nombre y la unidad ya fijados."""
+    nombre = _texto(resultado.at[indice, "Nombre serie"])
+    unidad = _texto(resultado.at[indice, "Unidad"])
+    indicador = _texto(resultado.at[indice, "Área"])
+    cobertura = _texto(resultado.at[indice, "Subárea 1"])
+    fuente = _texto(fila.get("Código fuente"))
+    tema = tema_actual(_texto(resultado.at[indice, "Tema"]))
+    lugar = arbol.ubicar(indicador, cobertura, _texto(resultado.at[indice, "Subárea 2"]), fuente)
+    if lugar is not None:
+        tema, subtema = lugar
+    else:
+        subtema = arbol.SIN_CLASIFICAR
+    resultado.at[indice, "Tema"] = tema
+    resultado.at[indice, "Subtema"] = subtema
+    contexto = " ".join(_texto(fila.get(c)) for c in ("Nombre fuente", "Descripción", "Título dataset", "Variable"))
+    medicion = dimensiones.medir(nombre, unidad, indicador, contexto)
+    resultado.at[indice, "Valoración"] = medicion.valoracion()
+    nivel, lugar_geografico = dimensiones.geografia(nombre, indicador, cobertura, fuente)
+    for columna, valor in (
+        ("Transformación", medicion.transformacion), ("Tipo de medida", medicion.tipo),
+        ("Ajuste", medicion.ajuste), ("Base de precios", medicion.base_precios), ("Moneda", medicion.moneda),
+        ("Escala", medicion.escala), ("Base del índice", medicion.base_indice or None),
+        ("Nivel geográfico", nivel), ("Geografía", lugar_geografico),
+    ):
+        resultado.at[indice, columna] = valor

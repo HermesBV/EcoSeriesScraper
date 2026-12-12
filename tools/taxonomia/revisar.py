@@ -21,6 +21,11 @@ from pathlib import Path
 import pandas as pd
 
 from . import NIVELES, aplicar
+from . import origen as origenes
+from .arbol import SIN_CLASIFICAR
+
+DIMENSIONES = ("Transformación", "Tipo de medida", "Ajuste", "Base de precios", "Moneda", "Escala",
+               "Nivel geográfico")
 from .texto import plano
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -118,7 +123,7 @@ def main() -> int:
     # --- Árbol ---
     arbol: dict[tuple, list[int]] = defaultdict(list)
     for indice, fila in con_regla.iterrows():
-        camino = (_t(fila["Tema"]), *(v for v in (_t(fila[c]) for c in NIVELES) if v))
+        camino = (_t(fila["Tema"]), _t(fila["Subtema"]), *(v for v in (_t(fila[c]) for c in NIVELES) if v))
         arbol[camino].append(indice)
     if not args.solo_problemas and not args.sin_arbol:
         print(f"\n== Árbol ({len(con_regla):,} series en {len(arbol)} grupos finales)")
@@ -173,6 +178,18 @@ def main() -> int:
     for (fuente, hoja, frecuencia, unidad, nombre, *_niveles), n in sorted(repetidas.items()):
         if n > 1:
             problemas.append(f"{n} series distintas con el mismo nombre en {fuente} | {hoja} | {frecuencia}: {nombre!r}")
+
+    # --- Subtema, origen y dimensiones ---
+    if not args.solo_problemas:
+        print("\n== Dimensiones")
+        for columna in DIMENSIONES:
+            print(f"   {columna}: {dict(Counter(filas[columna].map(_t)).most_common(12))}")
+    for columna in ("Subtema", *DIMENSIONES):
+        for indice, fila in filas[filas[columna].map(_t).eq(SIN_CLASIFICAR)].iterrows():
+            problemas.append(f"{columna} sin clasificar: {_t(fila['Nombre serie'])!r} [{_t(fila['Código fuente'])}::"
+                             f"{_t(fila['ID'])[:50]}, {_t(fila['Unidad']) or 's/u'}]")
+    for valor in sorted({_t(v) for v in filas["Origen"] if not origenes.conocido(_t(v))}):
+        problemas.append(f"organismo productor sin fila en origenes.PRODUCTORES: {valor!r}")
 
     print(f"\n== Problemas: {len(problemas)}")
     resumen = Counter(re.sub(r":.*", "", p) for p in problemas)

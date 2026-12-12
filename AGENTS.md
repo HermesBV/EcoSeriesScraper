@@ -26,6 +26,7 @@
 - Las reglas leen sólo campos de la fuente (`Nombre fuente`, `ID`, `Variable`, `Descripción`, `Hoja origen`…), nunca `Nombre serie` ni la clasificación previa. No cambian `ID`, `Código fuente`, `Institución`, `Pestaña BD` ni `Columna BD`.
 - Al sumar o cambiar una fuente, escribir o ajustar su módulo de reglas y correr `python -m tools.taxonomia.revisar --fuente <código>` hasta que no queden series sin regla ni problemas. `Clasificación = fuente` en el índice marca una serie sin regla.
 - Los acuerdos entre módulos (tipos de cambio, grafía de sectores) van en `tools/taxonomia/armonizar.py`.
+- El tema y el subtema de cada indicador los fija `tools/taxonomia/arbol.py` (los doce temas del documento metodológico del Área Macro del IIEP, una fila por indicador); el organismo productor y el canal, `origen.py`; las dimensiones (transformación, tipo de medida, ajuste, base de precios, moneda, escala, base del índice y geografía) y la `Valoración`, `dimensiones.py`. Se calculan ahí, nunca en un scraper; lo que no se asigna queda «Sin clasificar» con un `AVISO taxonomía` en `Estado corrida`, sin cortar la corrida. El árbol tiene que ser el mismo en la v1 y la v2 (`tests/test_taxonomia_arbol.py`, huella). `Al día` lo calcula el generador con las tolerancias de `tools/calendario`.
 - `Estado = EXCLUIDA` marca una serie que no se publica (columna que no es serie, copia exacta, contenido que no corresponde a su rótulo). Lo fijan `EXCLUIDAS` y `HOJAS_EXCLUIDAS` de los módulos de reglas, con dos confirmaciones independientes por caso; los scrapers no lo usan. La lista y los errores de extracción pendientes están en `docs/problemas_de_datos.md`.
 
 ## IED
@@ -51,7 +52,7 @@
 - `scraper_BCRA_comunicaciones.py` no se usa en este repositorio: `main.py` lo excluye y sus documentos no se publican en SeriesMacro. Se conserva porque lo usa otro repositorio; no eliminarlo.
 - `scraper_BCRA_cotizaciones.py` descarga de la API cambiaria del BCRA el tipo de pase y el tipo de cotización diarios de las monedas en `MONEDAS` (hoy CNY), por año y con siete días de solapamiento.
 - `scraper_BCRA_irfcl.py` administra la planilla IRFCL: las partidas numéricas vienen del dataset IRFCL del FMI (sector autoridad monetaria, declarado por el BCRA, historia revisada desde 2000-09) y las partidas de custodia de la nota del país sobre II.1, leídas de los PDF mensuales del BCRA (desde 2007-10). Conserva los signos publicados.
-- Las series que miden saldo, composición o variación de reservas llevan Tema «Sector externo» para todas las instituciones (`unificar_tema_reservas` en `tools/temas.py`); los pasivos y contrapartidas del balance del BCRA siguen en «Moneda y sistema financiero». Área y subáreas no se modifican.
+- Las series que miden saldo, composición o variación de reservas llevan Tema «Sector externo» para todas las instituciones (`unificar_tema_reservas` en `tools/temas.py`); los pasivos y contrapartidas del balance del BCRA siguen en «Dinero y bancos». Área y subáreas no se modifican; para las series con regla manda `tools/taxonomia/arbol.py` (las reservas internacionales están en Sector externo).
 
 ## INDEC y MECON
 

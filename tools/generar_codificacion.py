@@ -40,6 +40,9 @@ INVENTORY_COLUMNS = [
     "Título dataset", "Tema dataset", "Responsable dataset", "Fuente de valores",
     "Fecha inicio", "Fecha fin", "Estado", "Institución", "Área",
     "Subárea 1", "Subárea 2", "Subárea 3", "Tema", "Desde", "Hasta", "Clasificación",
+    # Árbol de temas, origen y dimensiones (``tools/taxonomia``) y «al día» (calendario).
+    "Subtema", "Organismo productor", "Canal", "Transformación", "Tipo de medida", "Ajuste",
+    "Base de precios", "Moneda", "Escala", "Base del índice", "Nivel geográfico", "Geografía", "Al día",
 ]
 CLASSIFICATION_COLUMNS = ["Institución", "Área", "Subárea 1", "Subárea 2", "Subárea 3", "Tema"]
 
@@ -210,9 +213,32 @@ def _normalize_inventory(inventory: pd.DataFrame, current: pd.DataFrame | None =
     result = completar_agrupaciones(result)
     # La taxonomía va al final: fija tema, niveles y nombre de las series con regla.
     result = aplicar_taxonomia(result)
+    result["Al día"] = al_dia(result)
     return result[INVENTORY_COLUMNS].sort_values(
         ["Archivo origen", "Hoja origen", "ID"], na_position="last"
     )
+
+
+def al_dia(inventario: pd.DataFrame, hoy: pd.Timestamp | None = None) -> list[str]:
+    """«Sí» si el último dato no supera el rezago normal de su fuente y frecuencia.
+
+    Usa las tolerancias de ``tools/calendario`` (días desde el comienzo del último período).
+    """
+    try:
+        from .calendario import TOLERANCIA, TOLERANCIA_CODIGO
+    except ImportError:  # suelto, como script
+        from calendario import TOLERANCIA, TOLERANCIA_CODIGO
+    hoy = (hoy or pd.Timestamp.now()).normalize()
+    fines = pd.to_datetime(inventario["Fecha fin"], errors="coerce")
+    resultado = []
+    for codigo, frecuencia, fin in zip(inventario["Código fuente"], inventario["Frecuencia"], fines):
+        if pd.isna(fin):
+            resultado.append("No")
+            continue
+        frecuencia = str(frecuencia).strip()
+        tolerancia = TOLERANCIA_CODIGO.get((str(codigo), frecuencia), TOLERANCIA.get(frecuencia, 75))
+        resultado.append("Sí" if (hoy - fin).days <= tolerancia else "No")
+    return resultado
 
 
 def _conservar_rangos_historicos(data: pd.DataFrame, current: pd.DataFrame) -> pd.DataFrame:
