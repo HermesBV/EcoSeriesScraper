@@ -68,7 +68,7 @@ El inventario registra nombre, variable, unidad, valoración, descripción, frec
 
 `Grupo de hojas`, `Grupo de series 1` y `Grupo de series 2` son los agrupamientos anteriores a la taxonomía, derivados de hojas y títulos; quedan vacíos en las series con regla y se conservan sólo para las que todavía no la tienen. `Archivo origen` y `Hoja origen` siguen registrando la procedencia. Los problemas de datos detectados al escribir las reglas están en `docs/problemas_de_datos.md`.
 
-Los temas públicos son ocho: Actividad, Economía internacional, Finanzas públicas, Mercados financieros, Moneda y sistema financiero, Precios, Sector externo y Trabajo e ingresos; además se admite «Sin clasificar». El generador reasigna variantes conocidas a esos temas y rechaza cualquier etiqueta nueva para que se revise antes de ampliar la taxonomía.
+Los temas públicos son los doce de `tools/taxonomia/arbol.py` (Actividad y producto, Precios, Trabajo e ingresos, Indicadores empresariales, Sociedad y demografía, Sector externo, Dinero y bancos, Finanzas públicas, Deuda y endeudamiento, Mercados financieros, Ciclo económico y Economía internacional), cada uno con sus subtemas (columna `Subtema`); además se admite «Sin clasificar». Los nombres anteriores («Actividad», «Moneda y sistema financiero») y otras variantes conocidas se reasignan; cualquier etiqueta nueva se rechaza para que se revise antes de ampliar la taxonomía. Las dimensiones, el organismo productor, «al día» y los repositorios se describen en `docs/taxonomia.md`.
 
 ## IED
 
