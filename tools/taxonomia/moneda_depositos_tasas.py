@@ -1,6 +1,9 @@
-"""Reglas del libro «Series diarias de tasas de interés y montos colocados» del BCRA (``pas2026.xls``).
+"""Reglas de los libros «Series diarias de tasas de interés y montos colocados» del BCRA (``pasAAAA.xls``).
 
-Fuente ``bcra-pas``: 19 hojas, todas diarias. Tema «Moneda y sistema financiero». Hay dos indicadores:
+Fuente ``bcra-pas``: un libro por año desde ``PRIMER_ANIO`` del scraper; el vigente trae 19 hojas, todas diarias. Las hojas
+que sólo traen los años viejos (``Totales_diarios_bcos.privados`` y ``.publicos``, 1993-1999;
+``Tasa_ajust_CER``, 2004-2015; ``UVAs``, 2016) siguen las mismas reglas que sus pares vigentes.
+Tema «Moneda y sistema financiero». Hay dos indicadores:
 
 * ``Tasas de interés`` > ``Depósitos``: las tasas BADLAR, TM20 y TAMAR de la hoja ``Totales_diarios``
   (las mismas que publican los datos monetarios del BCRA, ``bcra-dmd``, con el mismo nombre y el
@@ -63,7 +66,12 @@ en vez de quedar mal rotulada):
   (depósitos de 20 o más millones) y TAMAR (mayorista, en pesos), por tipo de banco, y sus montos
   operados.
 * ``UVA_UVI``: plazo fijo con capital ajustable por CER o UVI, por 4 estratos de monto más el tramo
-  hasta $49.999.999, cada uno con monto colocado, tasa y plazo (promedio).
+  hasta $49.999.999, cada uno con monto colocado, tasa y plazo (promedio). ``UVAs`` (2016) es la
+  misma hoja con otro nombre («capital ajustable por CER/UVIs»): lleva los mismos nombres.
+  ``Tasa_ajust_CER`` (2004-2015) tiene la misma disposición para el plazo fijo ajustable por CER,
+  el instrumento anterior a las UVA: «Plazo fijo ajustable por CER».
+* ``monpesbad`` (``Totales_diarios``, 1999-2007) es el monto operado BADLAR en pesos de los bancos
+  privados, que desde 2008 se publica como ``monpesbadpri``: el mismo nombre.
 
 Convenciones de nombre: «<Producto> · <plazo> · <estrato> · <universo> (<medida>)». Sin sufijo es la
 tasa de interés; «(monto colocado)» es el monto colocado en plazo fijo, «(saldo)» el saldo de
@@ -79,7 +87,7 @@ from . import Clasificacion, Serie
 from .texto import con_medida, plano, unir
 
 FUENTE = "bcra-pas"
-ARCHIVO = "pas2026.xls"
+ARCHIVO = re.compile(r"pas\d{4}\.xls")
 TEMA = "Moneda y sistema financiero"
 
 # Tasas de referencia (indicador compartido con las tasas de los datos monetarios del BCRA)
@@ -113,12 +121,16 @@ _UNIVERSOS = {
     "Series_diarias": (TOTAL, ""),
     "Totales_diarios": (TOTAL, ""),
     "UVA_UVI": (TOTAL, ""),
+    "UVAs": (TOTAL, ""),
+    "Tasa_ajust_CER": (TOTAL, ""),
     "Estra_dia_bancos": ("Bancos", "Bancos"),
     "Series_diarias_Bancos": ("Bancos", "Bancos"),
     "Estra_dia_bcos.priv": ("Bancos privados", "Bancos privados"),
     "Series_diarias_bcos.privados": ("Bancos privados", "Bancos privados"),
     "Estra_dia_bcos.pub": ("Bancos públicos", "Bancos públicos"),
     "Series_diarias_bcos.publicos": ("Bancos públicos", "Bancos públicos"),
+    "Totales_diarios_bcos.privados": ("Bancos privados", "Bancos privados"),
+    "Totales_diarios_bcos.publicos": ("Bancos públicos", "Bancos públicos"),
     "Estra_dia_no_banc.": ("Entidades financieras no bancarias", "Entidades financieras no bancarias"),
     "Series_diarias_no_bancarias": ("Entidades financieras no bancarias", "Entidades financieras no bancarias"),
     "Estra_dia_pri": ("Sector privado no financiero", "Sector privado no financiero"),
@@ -130,7 +142,7 @@ _UNIVERSOS = {
     "Estra_dia_ext": ("Residentes en el exterior", "Residentes en el exterior"),
 }
 _HOJAS_ESTRATOS = tuple(hoja for hoja in _UNIVERSOS if hoja.startswith("Estra_dia"))
-_HOJAS_SERIES = tuple(hoja for hoja in _UNIVERSOS if hoja.startswith("Series_diarias"))
+_HOJAS_SERIES = tuple(hoja for hoja in _UNIVERSOS if hoja.startswith(("Series_diarias", "Totales_diarios_")))
 
 # --- Productos (nivel 4) --------------------------------------------------------------------
 PESOS = "pesos"
@@ -142,6 +154,7 @@ CUENTA_CORRIENTE = "Cuenta corriente remunerada"
 CAJA_DE_AHORROS = "Caja de ahorros"
 PLAZO_FIJO = "Plazo fijo"
 PLAZO_FIJO_UVA = "Plazo fijo en UVA y UVI"
+PLAZO_FIJO_CER = "Plazo fijo ajustable por CER"
 
 
 def _producto(producto: str, moneda: str) -> str:
@@ -298,6 +311,7 @@ _REFERENCIA = {
     "tan341": ("BADLAR", DOLARES, _PRIVADOS, False),
     "monpesbadpub": ("BADLAR", PESOS, _PUBLICOS, True),
     "monpesbadpri": ("BADLAR", PESOS, _PRIVADOS, True),
+    "monpesbad": ("BADLAR", PESOS, _PRIVADOS, True),
     "mondolbadpub": ("BADLAR", DOLARES, _PUBLICOS, True),
     "mondolbadpri": ("BADLAR", DOLARES, _PRIVADOS, True),
     "TM2001": ("TM20", PESOS, _TOTAL_BANCOS, False),
@@ -360,22 +374,23 @@ def _uva(serie: Serie) -> Clasificacion | None:
         return None
     if tipo == 0 and fragmento not in _rotulo(serie):
         return None
-    nombre = unir(PLAZO_FIJO_UVA, _estrato(estrato, PESOS))
+    producto = PLAZO_FIJO_CER if serie.hoja == "Tasa_ajust_CER" else PLAZO_FIJO_UVA
+    nombre = unir(producto, _estrato(estrato, PESOS))
     if tipo == 0:
         return Clasificacion(TEMA, INDICADOR, con_medida(nombre, MONTO_COLOCADO), cobertura=TOTAL,
-                             apertura=PLAZO_FIJO_UVA, unidad=MILES_PESOS)
+                             apertura=producto, unidad=MILES_PESOS)
     if tipo == 1:
-        return Clasificacion(TEMA, INDICADOR, nombre, cobertura=TOTAL, apertura=PLAZO_FIJO_UVA, unidad=TASA)
+        return Clasificacion(TEMA, INDICADOR, nombre, cobertura=TOTAL, apertura=producto, unidad=TASA)
     return Clasificacion(TEMA, INDICADOR, con_medida(nombre, PLAZO_PROMEDIO), cobertura=TOTAL,
-                         apertura=PLAZO_FIJO_UVA, unidad=DIAS)
+                         apertura=producto, unidad=DIAS)
 
 
 def clasificar(serie: Serie) -> Clasificacion | None:
-    if serie.fuente != FUENTE or serie.archivo != ARCHIVO or serie.hoja not in _UNIVERSOS:
+    if serie.fuente != FUENTE or not ARCHIVO.fullmatch(serie.archivo or "") or serie.hoja not in _UNIVERSOS:
         return None
     if serie.hoja in _HOJAS_ESTRATOS:
         return _estratos(serie)
-    if serie.hoja == "UVA_UVI":
+    if serie.hoja in ("UVA_UVI", "UVAs", "Tasa_ajust_CER"):
         return _uva(serie)
     if serie.hoja == "Totales_diarios":
         return _referencia(serie) or _diarias(serie)

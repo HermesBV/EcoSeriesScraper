@@ -224,6 +224,29 @@ class ClasificarDepositosTasas(unittest.TestCase):
         hojas = {caso[0] for caso in CASOS}
         self.assertEqual(len(hojas), 19)
 
+    def test_hojas_de_los_libros_viejos(self):
+        # Hojas que sólo traen los libros de años anteriores: mismas reglas que sus pares vigentes.
+        def nombre(hoja, variable, rotulo, archivo):
+            return clasificar(serie(hoja, variable, rotulo, archivo=archivo)).nombre
+        self.assertEqual(
+            nombre("UVAs", "pasvar02", "UVAs: Tasa - de - interés", "pas2016.xls"),
+            nombre("UVA_UVI", "pasvar02", "UVA_UVI: Tasa - de - interés", "pas2026.xls"),
+        )
+        cer = clasificar(serie("Tasa_ajust_CER", "pasvar04", "Tasa_ajust_CER: De 100.000 - a 499.999 - Saldo",
+                               archivo="pas2010.xls"))
+        self.assertEqual(cer.nombre, "Plazo fijo ajustable por CER · De $100.000 a $499.999 (monto)")
+        self.assertEqual(cer.apertura, "Plazo fijo ajustable por CER")
+        privados = clasificar(serie("Totales_diarios_bcos.privados", "privtanpes1",
+                                    "Totales_diarios_bcos.privados: Depósitos de pesos - En caja - de - ahorros - común",
+                                    archivo="pas1999.xls"))
+        self.assertEqual(privados.nombre, "Caja de ahorros en pesos · Bancos privados")
+        self.assertEqual(
+            nombre("Totales_diarios", "monpesbad",
+                   "Totales_diarios: BADLAR - En pesos - (miles) - Bancos - privados - Montos - operados", "pas2005.xls"),
+            nombre("Totales_diarios", "monpesbadpri",
+                   "Totales_diarios: BADLAR - En pesos - (miles) - Bancos - privados - Montos - operados", "pas2026.xls"),
+        )
+
     def test_fuera_de_alcance(self):
         nombre = "Estra_dia: Tasa - de - interés"
         self.assertIsNone(clasificar(serie("Estra_dia", "pasdes3", nombre, fuente="bcra-dmd")))

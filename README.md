@@ -86,7 +86,7 @@ Las hojas de salida se separan por archivo, hoja fuente y frecuencia. Las fechas
 
 ## Tasas y depósitos diarios BCRA
 
-`scraper_BCRA_tasas_depositos.py` descarga `pas2026.xls` e incorpora las 19 hojas de series de tasas, montos colocados y saldos de depósitos. Como el libro repite códigos entre aperturas, cada ID combina la hoja y el código publicado.
+`scraper_BCRA_tasas_depositos.py` incorpora las series diarias de tasas, montos colocados y saldos de depósitos de los libros anuales `pasAAAA.xls` del BCRA, desde `PRIMER_ANIO` (la v2 trae la historia desde 1993). Los años cerrados se bajan una vez a `fuentes_BD/BCRA/TasasDepositos/` y el año en curso en cada corrida. Como los libros repiten códigos entre aperturas, cada ID combina la hoja y el código publicado, igual en todos los años.
 
 ## Tipo de cambio real histórico IIEP
 
