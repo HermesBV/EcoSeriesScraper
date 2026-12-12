@@ -120,4 +120,6 @@ Llevan el mismo nombre a propósito.
 - «Bienes» y «Servicios» de la hoja 1.9 (cont. 2) de ingreso nacional: no cierran con ninguna identidad.
 - Materias primas, hoja 4.10: entre 1980 y 1990 varias series traen valores idénticos entre sí (relleno de la fuente).
 - Valores atípicos puntuales que no se tocan: IPIM de dic-1999 a feb-2000, RIPTE de ago-2026 en datos.gob.ar, resultado de bancos privados 2010-2011, tramos congelados del tipo de cotización del dólar en 2026.
+- IPC trimestral de datos.gob.ar (12/12/2026): las distribuciones 145.1 («IPC NG») y 148.1 («IPC por categorías») traen la misma serie regional (p. ej. «IPC · Nivel general · Noreste»), pero la 148.1 tiene mal los últimos trimestres (jul-2026: 9.426,5 contra 12.403,6). Como coinciden 37 de 39 valores, quedan como dos series y no como repositorios (`tools/taxonomia/repositorios.py`, 95 %).
+- EMAE trimestral base 2004 de datos.gob.ar (distribuciones 11.2 y 143.2): 24 series traen un solo dato (2004-01). Sin revisar si es la fuente o la extracción.
 - El detalle por módulo está en los comentarios de cada archivo de `tools/taxonomia/`.
