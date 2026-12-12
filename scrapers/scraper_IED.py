@@ -213,6 +213,10 @@ def _guardar_descarga(respuesta: requests.Response, temporal: Path) -> None:
 # Ministerio usa en varias hojas. Sin aceptar la forma pegada, el bloque trimestral se cortaba en
 # la primera fila escrita así y la serie quedaba con un solo dato.
 _TRIMESTRE = re.compile(r"(I|II|III|IV)[\s.-]*(\d{2}|\d{4})\s*\*{0,2}", re.I)
+# Dentro de un bloque trimestral ya abierto, el año puede ir sólo en el primer trimestre («I 04», «II»,
+# «III», «IV», «I 05»…: EMAE base 2004, cuadros 1.4.1 y 1.4.2). Sin esto el bloque se cortaba en «II».
+_TRIMESTRE_SIN_ANIO = re.compile(r"(I|II|III|IV)\s*\*{0,2}", re.I)
+_NUMERO_TRIMESTRE = {"I": 1, "II": 2, "III": 3, "IV": 4}
 
 
 # ID del índice de tiempo de una tabla: «98.2_IT_102_0_13», «63.2_INDICE_TIEMPO_…», «59.3_ICE_TIEMPO_…».
@@ -395,6 +399,14 @@ def extraer_serie_desde_indice(
     valores: list[object] = []
     for fila in range(fila_inicio, len(dataframe)):
         fecha_cruda = dataframe.iat[fila, columna_fecha]
+        sin_anio = tipo_bloque == "trimestre" and fechas and _TRIMESTRE_SIN_ANIO.fullmatch(str(fecha_cruda).strip())
+        if sin_anio:
+            anterior = pd.Timestamp(fechas[-1])
+            numero = _NUMERO_TRIMESTRE[sin_anio.group(1).upper()]
+            anio = anterior.year + (1 if numero <= anterior.quarter else 0)
+            fechas.append(pd.Period(year=anio, quarter=numero, freq="Q").end_time.normalize())
+            valores.append(convertir_valor(dataframe.iat[fila, columna_id]))
+            continue
         if tipo_bloque in {"anio", "trimestre", "mes"} and _tipo_fecha_cruda(fecha_cruda) != tipo_bloque:
             break
         fecha = parse_fecha_manual(fecha_cruda)

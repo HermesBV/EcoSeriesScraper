@@ -144,6 +144,24 @@ class ExtraccionPorBloquesTests(unittest.TestCase):
         serie = scraper_IED.extraer_serie_desde_indice({"4.15.1": hoja}, ("4.15.1", 0, 1))
         self.assertEqual(serie["valor"].tolist(), [97.8, 103.8, 108.2, 112.2, 115.9])
 
+    def test_bloque_trimestral_con_el_anio_solo_en_el_primer_trimestre(self) -> None:
+        # EMAE base 2004 (1.4.1 y 1.4.2): «I 04», «II», «III», «IV», «I 05»… Antes quedaba un solo dato.
+        hoja = pd.DataFrame([
+            ["11.2_IT", "11.2_VMASD"],
+            ["I 04", 94.1], ["II", 99.8], ["III", 97.0], ["IV", 101.2], ["I 05", 102.4], ["II", 108.0],
+            [None, None],
+            ["11.3_IT", "11.3_VMASD"],
+            [pd.Timestamp(2004, 1, 1), 93.0],
+        ])
+        serie = scraper_IED.extraer_serie_desde_indice({"1.4.2": hoja}, ("1.4.2", 0, 1))
+        self.assertEqual(serie["valor"].tolist(), [94.1, 99.8, 97.0, 101.2, 102.4, 108.0])
+        self.assertEqual([str(f) for f in pd.to_datetime(serie["fecha"]).dt.to_period("Q")],
+                         ["2004Q1", "2004Q2", "2004Q3", "2004Q4", "2005Q1", "2005Q2"])
+        # Un «I» sin año después de «IV» pasa al año siguiente.
+        hoja.iat[5, 0] = "I"
+        serie = scraper_IED.extraer_serie_desde_indice({"1.4.2": hoja}, ("1.4.2", 0, 1))
+        self.assertEqual(str(pd.to_datetime(serie["fecha"]).dt.to_period("Q").iloc[4]), "2005Q1")
+
     def test_la_columna_de_fechas_es_la_del_bloque_del_id(self) -> None:
         # Bloque 63.1: fechas en la columna 1. Debajo, el 63.2, más largo, con fechas en la columna 0.
         filas = [[None, "63.1_IT", "63.1_T"]]
