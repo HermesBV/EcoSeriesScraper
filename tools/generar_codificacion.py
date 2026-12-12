@@ -43,7 +43,10 @@ INVENTORY_COLUMNS = [
     # Árbol de temas, origen y dimensiones (``tools/taxonomia``) y «al día» (calendario).
     "Subtema", "Organismo productor", "Canal", "Transformación", "Tipo de medida", "Ajuste",
     "Base de precios", "Moneda", "Escala", "Base del índice", "Nivel geográfico", "Geografía", "Al día",
+    # Repositorios (``tools/taxonomia/repositorios.py``): los calcula el final de la corrida.
+    "Clave de concepto", "Repositorios", "Preferida",
 ]
+REPOSITORIO_COLUMNS = ["Clave de concepto", "Repositorios", "Preferida"]
 CLASSIFICATION_COLUMNS = ["Institución", "Área", "Subárea 1", "Subárea 2", "Subárea 3", "Tema"]
 
 
@@ -135,6 +138,15 @@ def _normalize_inventory(inventory: pd.DataFrame, current: pd.DataFrame | None =
             prior = result[f"{column}_previo"]
             empty = result[column].isna() | result[column].astype(str).str.strip().eq("")
             result.loc[empty, column] = prior.loc[empty]
+            result = result.drop(columns=[f"{column}_previo"])
+
+        # Los repositorios comparan valores y se recalculan al final de la corrida: mientras
+        # tanto, cada serie conserva lo que tenía (nunca se heredan por dataset).
+        repos = previous[keys + REPOSITORIO_COLUMNS].drop_duplicates(keys, keep="last")
+        result = result.merge(repos, on=keys, how="left", suffixes=("", "_previo"), sort=False)
+        for column in REPOSITORIO_COLUMNS:
+            empty = result[column].isna() | result[column].astype(str).str.strip().eq("")
+            result.loc[empty, column] = result.loc[empty, f"{column}_previo"]
             result = result.drop(columns=[f"{column}_previo"])
 
         dataset_keys = ["Código fuente", "Archivo origen", "Tema dataset", "Título dataset"]

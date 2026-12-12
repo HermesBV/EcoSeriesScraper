@@ -309,6 +309,10 @@ def correr_todo(modulos: list[str], args) -> None:
     if corrida.correr_con_tiempo([sys.executable, "-m", "tools.calendario"], args.tiempo_max * 60,
                                  Path(__file__).resolve().parent):
         print("AVISO: no se pudo actualizar el calendario de publicaciones", flush=True)
+    # Repositorios: compara valores de las series repetidas entre canales (tools/taxonomia/repositorios.py).
+    if corrida.correr_con_tiempo([sys.executable, "-m", "tools.taxonomia.repositorios"], args.tiempo_max * 60,
+                                 Path(__file__).resolve().parent):
+        print("AVISO: no se pudieron calcular los repositorios de series", flush=True)
     if not args.sin_coyuntura:
         codigo = actualizar_coyuntura(args.tiempo_max * 60)
         if codigo:
