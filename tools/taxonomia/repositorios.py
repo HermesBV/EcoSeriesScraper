@@ -3,7 +3,7 @@
 Dos series son la misma sólo si coinciden sus metadatos (la clave de concepto: indicador,
 nombre, frecuencia, transformación, ajuste, base de precios, geografía, tipo de medida, moneda
 y escala; no la unidad, que cada canal escribe a su modo) **y** sus
-valores en el período común. De cada grupo se prefiere, en este orden, la que está al día,
+valores en el período común. Vale también entre dos cuadros de una misma fuente. De cada grupo se prefiere, en este orden, la que está al día,
 la del organismo productor (descarga directa del que la produce) y la más larga.
 
 Los tres criterios, las tolerancias y el orden son constantes de este módulo. Lo corre
@@ -97,14 +97,14 @@ def _orden(fila: dict) -> tuple:
 
 
 def grupos(inventario: pd.DataFrame) -> dict[str, list[int]]:
-    """Grupos de series publicadas con la misma clave y de más de un código fuente."""
+    """Grupos de series publicadas con la misma clave (de una fuente o de varias: la misma serie
+    puede estar en dos cuadros del mismo libro)."""
     por_clave: dict[str, list[int]] = defaultdict(list)
     for posicion, fila in enumerate(inventario.to_dict("records")):
         if str(fila.get("Estado")) != EXCLUIDA:
             por_clave[clave(fila)].append(posicion)
     filas = inventario.to_dict("records")
-    return {c: p for c, p in por_clave.items()
-            if len(p) > 1 and len({str(filas[i]["Código fuente"]) for i in p}) > 1}
+    return {c: p for c, p in por_clave.items() if len(p) > 1}
 
 
 def marcar(inventario: pd.DataFrame, leer: Lector) -> pd.DataFrame:
@@ -134,8 +134,6 @@ def marcar(inventario: pd.DataFrame, leer: Lector) -> pd.DataFrame:
     repositorios: dict[int, list[int]] = {}
     for posiciones in candidatos.values():
         for componente in _iguales_entre_si([i for i in posiciones if i in valores], valores):
-            if len({str(filas[i]["Código fuente"]) for i in componente}) < 2:
-                continue
             preferida = min(componente, key=lambda i: _orden(filas[i]))
             for i in componente:
                 repositorios[i] = [j for j in componente if j != i]

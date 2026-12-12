@@ -53,6 +53,14 @@ class RepositoriosTests(unittest.TestCase):
         valores = {("H-datos.gob.ar", "d1"): serie / 100, ("H-indec-ipc", "i1"): serie}
         self.assertEqual(R.marcar(inventario, lector(valores))["Preferida"].tolist(), ["No", "Sí"])
 
+    def test_la_misma_serie_en_dos_cuadros_de_una_fuente(self):
+        serie = pd.Series(range(100, 124), index=pd.date_range("2020-01-01", periods=24, freq="MS"), dtype=float)
+        otra = serie.copy()
+        otra.iloc[-1] = 50.0  # un cuadro con el último dato mal: 23 de 24 coinciden
+        inventario = pd.DataFrame([fila("datos.gob.ar", "c2", **{"Pestaña BD": "H2"}), fila("datos.gob.ar", "c1")])
+        valores = {("H2", "c2"): otra, ("H-datos.gob.ar", "c1"): serie}
+        self.assertEqual(R.marcar(inventario, lector(valores))["Preferida"].tolist(), ["No", "Sí"])
+
     def test_al_dia_gana_al_productor(self):
         serie = pd.Series(range(100, 112), index=FECHAS, dtype=float)
         inventario = pd.DataFrame([fila("datos.gob.ar", "d1"), fila("indec-emae", "i1", **{"Al día": "No"})])
