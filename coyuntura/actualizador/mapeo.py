@@ -80,6 +80,8 @@ class Hoja:
     # días antes del fin de mes. Tipo de cambio mensual busca el dato del último día (o de hasta cuatro días antes)
     # y con el mes en curso daba #N/A.
     cierre_de_mes: int | None = None
+    # (celda, texto): una nota fija en la hoja (de dónde salen los datos); se escribe si la celda no la tiene.
+    nota: tuple[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,15 @@ class BloqueAnual:
     hoja_mensual: str
     col_control: str  # columna mensual que debe tener diciembre para sumar el año
     columnas: dict[str, Columna] = field(default_factory=dict)
+
+
+NOTA_MERVAL = (
+    "Desde el 24/04/2025 la completa el actualizador con BYMA Data (scraper_BYMA_merval). El 19/10/2026 MSCI "
+    "reemplazó a S&P como administrador del índice: el S&P Merval tuvo su última rueda el 16/10/2026 y desde el "
+    "19/10/2026 se publica el MSCI MERVAL, base 100.000 (BYMA, «BYMA y MSCI lanzan nuevos índices que ofrecen "
+    "acceso al mercado de acciones argentino», byma.com.ar/newsroom). Desde esa fecha el MSCI MERVAL se multiplica "
+    "por 28,4894527 (cierre del S&P Merval del 16/10/2026 sobre 100.000) para empalmarlo sin salto."
+)
 
 
 def _dmd(*ids: str) -> tuple[Serie, ...]:
@@ -201,6 +212,15 @@ HOJAS: list[Hoja] = [
     Hoja("Riesgo país", "D", "B", 2, {
         "C": Columna(Serie("ambito-riesgo-pais", "ambito-riesgo-pais-puntos")),
     }),
+    # Hasta el 23/04/2025 la cargó el economista (Ámbito); desde ahí, BYMA Data con el empalme S&P → MSCI
+    # (scraper_BYMA_merval). «agregar»: los valores que ya están no se pisan.
+    Hoja("Merval", "D", "B", 2, {
+        "C": Columna(Serie("byma-merval", "merval-apertura-d"), modo="agregar"),
+        "D": Columna(Serie("byma-merval", "merval-cierre-d"), modo="agregar"),
+        "E": Columna(Serie("byma-merval", "merval-cierre-var-d"), modo="agregar"),
+        "F": Columna(Serie("byma-merval", "merval-maximo-d"), modo="agregar"),
+        "G": Columna(Serie("byma-merval", "merval-minimo-d"), modo="agregar"),
+    }, calendario=["D"], nota=("K1", NOTA_MERVAL)),
     Hoja("Salarios", "M", "A", 3, {
         "B": Columna(Serie("mch-ripte", "ripte-mensual")),
         "C": Columna(Serie("mch-sipa", SIPA_A4 + "con-estacionalidad")),

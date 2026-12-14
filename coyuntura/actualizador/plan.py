@@ -48,6 +48,7 @@ class PlanHoja:
     formulas_respetadas: int = 0
     avisos: list[str] = field(default_factory=list)
     fechas_finales: list[pd.Timestamp] = field(default_factory=list)
+    nota: tuple[str, str] | None = None   # (celda, texto) a escribir: la nota de la hoja, si todavía no está
 
     @property
     def insertadas(self) -> int:
@@ -55,7 +56,7 @@ class PlanHoja:
 
     @property
     def cambia(self) -> bool:
-        return bool(self.filas_nuevas or self.escrituras or self.formulas or self.limpiar)
+        return bool(self.filas_nuevas or self.escrituras or self.formulas or self.limpiar or self.nota)
 
 
 @dataclass

@@ -69,6 +69,8 @@ def planificar(libro: Libro, fuentes: Fuentes, log: Registro) -> tuple[list[Plan
         estructura = libro.analizar(hoja_util, col_anio)
         estructuras[hoja.nombre] = estructura
         planes[hoja.nombre] = planificar_hoja(hoja_util, estructura, fuentes, planes)
+        if hoja.nota and libro.formulas[hoja.nombre][hoja.nota[0]].value != hoja.nota[1]:
+            planes[hoja.nombre].nota = hoja.nota
     # Las fórmulas se deciden con todas las hojas planificadas: sus entradas
     # pueden estar en otra hoja (Fiscal y Salarios leen IPC).
     planificar_formulas(libro, list(planes.values()))
@@ -178,6 +180,8 @@ def aplicar(ruta: Path, planes: list[PlanHoja], bloques: list[PlanBloque], log: 
                 excel.escribir(ws, x.fila, x.col, x.valor)
             for celda in plan.limpiar:
                 excel.limpiar(ws, celda)
+            if plan.nota:
+                excel.escribir_texto(ws, *plan.nota)
             log(f"    Excel: {plan.hoja.nombre}: {plan.insertadas} filas insertadas, {len(plan.escrituras)} celdas escritas, "
                 f"{sum(len(filas) for _, filas in plan.formulas.values())} fórmulas copiadas")
         for indice, plan in enumerate(bloques):

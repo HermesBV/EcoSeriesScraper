@@ -109,6 +109,10 @@ class Excel:
     def limpiar(ws, celda: str) -> None:
         ws.Range(celda).ClearContents()
 
+    @staticmethod
+    def escribir_texto(ws, celda: str, texto: str) -> None:
+        ws.Range(celda).Value2 = str(texto)
+
     def ampliar_rangos(self, hoja: str, inicio: int, fin: int, nuevas: int) -> int:
         """Lleva a ``fin + nuevas`` los rangos de ``hoja`` que terminan en ``fin``,
         en fórmulas de todo el libro y en las series de los gráficos."""

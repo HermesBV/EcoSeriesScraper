@@ -45,6 +45,7 @@ PRODUCTORES = (
     ("camara de la industria aceitera", "CIARA-CEC"),
     ("camara argentina de fondos comunes de inversion", "Cámara Argentina de Fondos Comunes de Inversión"),
     ("instituto argentino de mercado de capitales", "IAMC"),
+    ("bolsas y mercados argentinos", "BYMA"),
     ("mercado abierto electronico", "MAE"),
     ("universidad torcuato di tella", "UTDT"),
     ("jp morgan", "JP Morgan"),

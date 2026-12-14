@@ -93,6 +93,7 @@ MODULOS = (
     "actividad_provincial",
     "inflacion_cronica",
     "cicec",
+    "byma_merval",
 )
 _REGLAS: tuple | None = None
 

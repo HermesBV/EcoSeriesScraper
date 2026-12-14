@@ -283,6 +283,9 @@ class LibreOffice:
     def limpiar(self, ws, celda: str) -> None:
         ws.getCellRangeByName(celda.replace("$", "")).clearContents(CONTENIDO)
 
+    def escribir_texto(self, ws, celda: str, texto: str) -> None:
+        ws.getCellRangeByName(celda.replace("$", "")).setString(texto)
+
     def copiar_formula(self, ws, col: str, fila_origen: int, desde: int, hasta: int) -> None:
         """Copia relativa (lo que hace FormulaR1C1 en Excel): sin tocar formatos."""
         from com.sun.star.table import CellAddress
