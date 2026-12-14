@@ -84,6 +84,13 @@
 - La primera descarga conserva todo el histórico disponible. Las siguientes reanudan desde siete días antes de la última observación y reemplazan las fechas repetidas; dos cotizaciones de la misma fecha se promedian.
 - El endpoint de referencia MEP empieza en 2020 y puede fallar en tramos con datos faltantes. La descarga inicial separa años y luego tramos más chicos; las fechas que la API rechaza se registran sin inventar valores.
 
+## CICEc (Bolsas de Comercio de Rosario y Santa Fe)
+
+- `scraper_CICEC_indices_compuestos.py` (código `cicec`, hoja `CICEC Indices compuestos M`) publica el Índice Compuesto Coincidente (ICA-ARG) y el Índice Compuesto Líder (ILA-ARG) de Actividad Económica de Argentina del Centro de Investigación del Ciclo Económico: por índice, el nivel (base 2004=100), la tasa de cambio mensual (logarítmica, como la publica el CICEc) y la interanual (simple), las dos en % (el Excel las trae como fracción), y el índice de difusión; más la serie 0/1 de recesiones según el ICA-ARG. Nueve series, mensuales, desde 1994-01.
+- El Excel `Data_ARG_AAAAMM.xlsx` cambia de carpeta y de nombre cada mes: el enlace se toma de https://cicec.ar/base-de-datos, nunca fijo. Se lee sólo la hoja «CICEC» (el resto del libro son series que el CICEc recopila de INDEC, BCRA, etc. y que ya bajamos de la fuente). La serie de recesiones no está en el Excel: sale del JSON que la página trae para su gráfico (`const DATOS`), con copia en `fuentes_BD/CICEC/IndicesCompuestos/recesiones.json`. Los últimos doce meses son provisorios: cada corrida reemplaza la historia.
+- Provisorio hasta que respondan los autores (Hermes, 14/12/2026): la cita (`CITA`, al documento principal de 2026) y el inicio del ILA-ARG en 2004-01 como en el Excel (la página lo muestra desde 1994-01); los dos quedan dichos en `Fuente` y `Descripción` del índice.
+- Taxonomía en `tools/taxonomia/cicec.py`: Ciclo económico > Indicadores compuestos (ICA-ARG, ILA-ARG), Índices de difusión y Cronología. Desestacionalizados por construcción (`INDICADORES_DESESTACIONALIZADOS` en `dimensiones.py`). El calendario lee la próxima publicación del propio Excel (`tools/calendario/cicec.py`).
+
 ## IIEP
 
 - `scraper_IIEP_tipo_cambio_real.py` administra la serie mensual histórica de TCR bilateral con Estados Unidos.

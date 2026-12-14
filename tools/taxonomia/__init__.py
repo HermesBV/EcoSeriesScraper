@@ -92,6 +92,7 @@ MODULOS = (
     "iiep_indicadores",
     "actividad_provincial",
     "inflacion_cronica",
+    "cicec",
 )
 _REGLAS: tuple | None = None
 

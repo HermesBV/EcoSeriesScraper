@@ -9,7 +9,7 @@ from tools.taxonomia import arbol
 
 # La misma huella está en la prueba gemela de la otra versión (SeriesScraper y
 # SeriesMacrov2/scraper). Si cambia el árbol, se cambia en las dos y se actualiza acá.
-HUELLA = "4eaa32a7947b5733b77ab80d3e6bec3c868fc27c4e5bdd7366310888d7c3cc17"
+HUELLA = "5c1015ef5e74f400874fc043ef8c3c3b06fbbb52d91da8317f46a3cc0fccdbbb"
 
 
 class ArbolTests(unittest.TestCase):

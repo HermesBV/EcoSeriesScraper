@@ -32,6 +32,7 @@ PRODUCTORES = (
     ("ministerio de trabajo", "Ministerio de Capital Humano"),
     ("administracion nacional de la seguridad social", "ANSES"),
     ("instituto interdisciplinario de economia politica", "IIEP"),
+    ("centro de investigacion del ciclo economico", "CICEc (Bolsas de Comercio de Rosario y Santa Fe)"),
     ("fondo monetario internacional", "FMI"),
     ("banco mundial", "Banco Mundial"),
     ("unctad", "UNCTAD"),

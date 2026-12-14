@@ -121,7 +121,7 @@ def escala(unidad: str) -> str:
     unidad = _plano(unidad)
     if not unidad:
         return SIN_CLASIFICAR
-    if re.match(r"(indice|%|proporcion|coeficiente|cociente|desvios|puntaje|puntos|tasa|°c|anos|dias)", unidad):
+    if re.match(r"(indice|%|proporcion|coeficiente|cociente|desvios|puntaje|puntos|tasa|°c|anos|dias|indicador 0/1)", unidad):
         return NO_APLICA
     if unidad.startswith("miles de millones"):
         return "Miles de millones"
@@ -209,6 +209,7 @@ TIPO_POR_COBERTURA = {
     ("Inversión extranjera directa (BCRA)", "Renta"): "Flujo",
     ("Base monetaria", "Factores de explicación"): "Flujo",
     ("Reservas internacionales", "Variación diaria"): "Flujo",
+    ("Cronología del ciclo económico", ""): "Otro",   # 1 = recesión, 0 = expansión
 }
 # Partes del nombre que dicen el tipo de medida, antes que las listas por indicador.
 TIPO_POR_NOMBRE = (
@@ -237,6 +238,9 @@ INDICADORES_TASA = frozenset({
 
 # Indicadores con series que la fuente publica sin unidad: tipo de medida que se les da.
 TIPO_SIN_UNIDAD = {"Índices bursátiles": "Índice", "Brasil": "Índice", "Salarios industriales": "Precio"}
+# Indicadores armados con componentes desestacionalizados: no hay otra versión, así que no lo dice ni
+# el nombre ni la unidad (índices compuestos del CICEc y sus difusiones).
+INDICADORES_DESESTACIONALIZADOS = frozenset({"ICA-ARG", "ILA-ARG", "Índice de difusión del ciclo"})
 # Ajuste que dice la unidad (la actividad provincial se arma con letras desestacionalizadas).
 _AJUSTE_EN_UNIDAD = ((r"desestacionalizad", "Desestacionalizada"), (r"tendencia-ciclo", "Tendencia-ciclo"))
 
@@ -273,7 +277,8 @@ def medir(nombre: str, unidad: str, indicador: str, contexto: str = "", cobertur
     partes = medida_del_nombre(nombre)
     unidad_plana = _plano(unidad)
     transformacion = _primera(TRANSFORMACION_POR_MEDIDA, partes) or "Nivel"
-    ajuste = _primera(AJUSTE_POR_MEDIDA, partes) or _primera(_AJUSTE_EN_UNIDAD, (unidad_plana,)) or "Original"
+    ajuste = (_primera(AJUSTE_POR_MEDIDA, partes) or _primera(_AJUSTE_EN_UNIDAD, (unidad_plana,))
+              or ("Desestacionalizada" if indicador in INDICADORES_DESESTACIONALIZADOS else "Original"))
     la_moneda = moneda(unidad, partes)
     monetaria = la_moneda in ("Moneda nacional", "Dólares", "Otra moneda")
 

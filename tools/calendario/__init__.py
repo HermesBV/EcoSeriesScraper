@@ -28,13 +28,13 @@ import os
 
 import pandas as pd
 
-from tools.calendario import bcra, bls, indec
+from tools.calendario import bcra, bls, cicec, indec
 from tools.calendario.modelo import Lectura, Publicacion
 
 RAIZ = Path(__file__).resolve().parents[2]
 CARPETA = RAIZ / "calendario"
 LECTORES: dict[str, Callable[[date], Lectura]] = {
-    "INDEC": indec.descargar, "BCRA": bcra.descargar, "BLS": bls.descargar,
+    "INDEC": indec.descargar, "BCRA": bcra.descargar, "BLS": bls.descargar, "CICEc": cicec.descargar,
 }
 # Códigos sin un productor único (el catálogo de datos.gob.ar reúne decenas).
 EXCLUIDOS = {"datos.gob.ar"}

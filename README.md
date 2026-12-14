@@ -37,6 +37,7 @@ scrapers/scraper_INDEC_cuentas_internacionales.py
 scrapers/scraper_INDEC_salarios.py
 scrapers/scraper_MCH_sipa.py
 scrapers/scraper_MCH_ripte.py
+scrapers/scraper_CICEC_indices_compuestos.py
 scrapers/scraper_FRED_cpiaucsl.py
 scrapers/scraper_Ambito_riesgo_pais.py
 scrapers/scraper_Ambito_dolar_blue.py
@@ -128,6 +129,8 @@ Los scrapers BCRA de tipo de cambio A3500, bandas cambiarias y mercado de cambio
 
 La segunda iteración suma IPC, PIB, cuentas internacionales y salarios del INDEC, y SIPA y RIPTE del Ministerio de Capital Humano. Los libros cuyo nombre depende del período se buscan desde el mes o trimestre actual hacia atrás, validando que la respuesta sea un Excel y no una página HTML de error. El IPC usa el libro sin fecha `sh_ipc_divisiones.xls`: el INDEC dejó de subir `sh_ipc_MM_AA.xls` en octubre de 2026 y la búsqueda hacia atrás tomaba sin aviso el libro anterior. Si ninguna descarga sirve, se reutiliza el libro guardado con un aviso. Cada hoja se examina para detectar fechas en filas o columnas. RIPTE se obtiene del PDF enlazado desde su página oficial y conserva la serie mensual desde julio de 1994. Las series nuevas incluyen clasificación institucional y valoración según los títulos y unidades publicados; cuando la evidencia no alcanza, la valoración queda sin informar.
 
+`scraper_CICEC_indices_compuestos.py` publica el ICA-ARG y el ILA-ARG del CICEc (Bolsas de Comercio de Rosario y Santa Fe): nivel, tasas mensual e interanual e índice de difusión de cada uno, más la serie de recesiones según el ICA-ARG. Toma de https://cicec.ar/base-de-datos el enlace al Excel del mes (cambia cada mes) y la serie de recesiones del gráfico de la página. La cita y el inicio del ILA-ARG en 2004 son provisorios hasta que confirmen los autores.
+
 `scraper_FRED_cpiaucsl.py` descarga la serie mensual CPIAUCSL desde el CSV de FRED con fecha final abierta, por lo que incorpora automáticamente nuevas observaciones. La fuente original es U.S. Bureau of Labor Statistics; se trata de un índice desestacionalizado con base 1982-1984=100.
 
 Los tres scrapers de Ámbito incorporan Riesgo País (en puntos), Dólar Blue (compra y venta) y Dólar MEP (referencia). La primera descarga conserva todo el historial que entrega cada fuente; luego se consulta desde siete días antes del último dato guardado y se reemplazan las fechas repetidas. Cuando la API bloquea la consulta directa, se usa Chrome en modo oculto. Las cotizaciones repetidas de una misma fecha se promedian. La referencia MEP comienza en marzo de 2020; la API rechaza el 13 al 17 de agosto de 2025 y esas fechas se registran en `fechas_no_disponibles.txt`.
@@ -162,4 +165,4 @@ El scraper IED valida cada descarga antes de reemplazar la copia local. Si una a
 - `publicaciones.ics`: el mismo calendario en iCalendar. Publicado en una URL, Google Calendar lo suscribe con «Otros calendarios → Desde URL».
 - `estado.json`: por código fuente y frecuencia, el último dato en base, lo último publicado y la próxima difusión. `falta` indica un atraso confirmado por el calendario; `posible atraso`, que una fuente sin calendario superó la tolerancia de su frecuencia (30 días diarias, 75 mensuales, 200 trimestrales; SIPA 150 y RIPTE 110).
 
-Calendarios leídos: INDEC (calendario de difusión, de tres meses atrás a tres adelante), BCRA (calendario anticipado NEDD/SDDS: balance semanal, planilla de reservas y Boletín Estadístico) y BLS (`bls.ics`, sólo el CPI que la base toma de FRED). Ámbito, los libros diarios del BCRA, MECON, MCH e IIEP no publican calendario y se controlan por tolerancia. Un calendario que no responde queda en `errores` y no impide leer los otros. Corre al final de `main.py`, en el servidor que ejecuta los scrapers; suelto, `python -m tools.calendario`.
+Calendarios leídos: INDEC (calendario de difusión, de tres meses atrás a tres adelante), BCRA (calendario anticipado NEDD/SDDS: balance semanal, planilla de reservas y Boletín Estadístico) BLS (`bls.ics`, sólo el CPI que la base toma de FRED) y CICEc (la próxima publicación que anuncia su Excel). Ámbito, los libros diarios del BCRA, MECON, MCH e IIEP no publican calendario y se controlan por tolerancia. Un calendario que no responde queda en `errores` y no impide leer los otros. Corre al final de `main.py`, en el servidor que ejecuta los scrapers; suelto, `python -m tools.calendario`.
