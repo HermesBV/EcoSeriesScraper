@@ -126,7 +126,10 @@ def procesar() -> dict[str, object]:
         "Variable": "itcrb_estados_unidos_empalmado",
         "Unidad": "Índice 17-dic-2015=100",
         "Valoración": "No aplica",
-        "Descripción": "ITCRB Estados Unidos, empalme IIEP (hasta 1996-12) y BCRA (desde 1997-01) índice Laspeyres geométrico encadenado.",
+        "Descripción": ("ITCRB Estados Unidos, empalme IIEP (hasta 1996-12) y BCRA (desde 1997-01) índice Laspeyres "
+                        "geométrico encadenado. En octubre de 2026 el BCRA pasó a publicar el ITCRM en un archivo nuevo "
+                        "y revisó datos anteriores (agosto y septiembre de 2026, menos de 1,2 %); la base tomó la "
+                        "versión nueva el 14/12/2026."),
         "Frecuencia": "M",
         "Pestaña BD": HOJA_SALIDA,
         "Columna BD": COLUMNA_SALIDA,

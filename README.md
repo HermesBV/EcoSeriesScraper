@@ -79,7 +79,7 @@ Las hojas de salida se separan por archivo, hoja fuente y frecuencia. Las fechas
 
 ## Índices de tipo de cambio BCRA
 
-`scraper_BCRA_indices_tipo_cambio.py` descarga los libros oficiales ITCRM e ITCNM e incorpora los índices multilaterales, todos los bilaterales y los ponderadores disponibles. Conserva frecuencia diaria y promedios mensuales en hojas separadas; las fechas mensuales se normalizan al primer día del mes.
+`scraper_BCRA_indices_tipo_cambio.py` descarga los libros oficiales ITCRM e ITCNM e incorpora los índices multilaterales, todos los bilaterales y los ponderadores disponibles. Conserva frecuencia diaria y promedios mensuales en hojas separadas; las fechas mensuales se normalizan al primer día del mes. Desde el 19/10/2026 el BCRA publica los libros como `itcrm-serie.xlsx` e `itcnm-serie.xlsx` (los viejos quedaron congelados al 16/10 sin dar error) y revisó datos anteriores, sobre todo desde agosto de 2026; el scraper avisa en «Estado corrida» si el ITCRM diario tiene más de diez días o si la página deja de enlazar los libros que baja.
 
 ## Datos monetarios diarios BCRA
 

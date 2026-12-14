@@ -16,10 +16,20 @@ ARCHIVO_BD = RAIZ_PROYECTO / "BD.xlsx"
 CARPETA_FUENTE = RAIZ_PROYECTO / "fuentes_BD" / "BCRA" / "IndicesTipoCambio"
 PAGINA_FUENTE = "https://www.bcra.gob.ar/indices-de-tipo-de-cambio-multilateral/"
 CODIGO_FUENTE = "bcra-itc"
+# Entre el 16 y el 19/10/2026 el BCRA pasó a publicar los dos libros con otro nombre (``itcrm-serie.xlsx``,
+# ``itcnm-serie.xlsx``) sin avisar; los viejos siguen contestando 200 con el contenido del 16/10. La clave
+# (nombre local) no cambia: es parte del ID de cada serie y del mapeo de coyuntura.
 EXCEL_URLS = {
-    "ITCRMSerie.xlsx": "https://www.bcra.gob.ar/archivos/Pdfs/PublicacionesEstadisticas/ITCRMSerie.xlsx",
-    "ITCNMSerie.xlsx": "https://www.bcra.gob.ar/archivos/Pdfs/PublicacionesEstadisticas/ITCNMSerie.xlsx",
+    "ITCRMSerie.xlsx": "https://www.bcra.gob.ar/archivos/Pdfs/PublicacionesEstadisticas/itcrm-serie.xlsx",
+    "ITCNMSerie.xlsx": "https://www.bcra.gob.ar/archivos/Pdfs/PublicacionesEstadisticas/itcnm-serie.xlsx",
 }
+# Control de frescura: el ITCRM diario se publica todos los días (con estimaciones para los precios que
+# faltan); si el último dato tiene más de estos días, o la página ya no enlaza los libros que se bajan,
+# queda un AVISO en «Estado corrida».
+DIAS_FRESCURA = 10
+NOTA_REVISION = ("En octubre de 2026 el BCRA pasó a publicar el ITCRM en un archivo nuevo (itcrm-serie.xlsx) y "
+                 "revisó datos anteriores, sobre todo desde agosto de 2026 (hasta 5 %); la base tomó la versión "
+                 "nueva el 14/12/2026.")
 HOJAS = {
     ("ITCRMSerie.xlsx", "ITCRM y bilaterales"): ("BCRA ITCRM D", "D", "Índices de tipo de cambio real"),
     ("ITCRMSerie.xlsx", "ITCRM y bilaterales prom. mens."): ("BCRA ITCRM M", "M", "Índices de tipo de cambio real"),
@@ -138,7 +148,7 @@ def construir_salida(archivos: dict[str, Path]) -> tuple[dict[str, pd.DataFrame]
                 "Participación porcentual del socio comercial en el promedio móvil de 12 meses "
                 "del comercio argentino de manufacturas."
                 if es_ponderador else
-                f"{columna}, índice Laspeyres geométrico encadenado publicado por el BCRA."
+                f"{columna}, índice Laspeyres geométrico encadenado publicado por el BCRA. {NOTA_REVISION}"
             )
             inventario.append({
                 "ID": id_origen,
@@ -168,6 +178,40 @@ def construir_salida(archivos: dict[str, Path]) -> tuple[dict[str, pd.DataFrame]
     return hojas_salida, pd.DataFrame(inventario)
 
 
+def enlaces_de_la_pagina(html: str) -> set[str]:
+    """Nombres (en minúsculas) de los .xlsx que enlaza la página de los índices."""
+    return {nombre.casefold() for nombre in re.findall(r"""href=["'][^"']*/([^/"']+\.xlsx)["']""", html)}
+
+
+def avisos_frescura(ultimo: pd.Timestamp, hoy: pd.Timestamp | None = None, html: str | None = None,
+                    descargar: bool = False) -> list[str]:
+    """AVISO si el ITCRM diario quedó viejo o si la página enlaza otros libros que los que se bajan."""
+    hoy = (hoy or pd.Timestamp.today()).normalize()
+    avisos = []
+    dias = (hoy - pd.Timestamp(ultimo).normalize()).days
+    if dias > DIAS_FRESCURA:
+        avisos.append(f"AVISO BCRA ITC: el ITCRM diario llega a {pd.Timestamp(ultimo):%d/%m/%Y} (hace {dias} días): "
+                      f"revisar en {PAGINA_FUENTE} si cambió el archivo")
+    if html is None and descargar:
+        try:
+            with _sesion() as sesion:
+                respuesta = sesion.get(PAGINA_FUENTE, timeout=(15, 60))
+                if respuesta.status_code == 403:
+                    respuesta = sesion.get(PAGINA_FUENTE, timeout=(15, 60), headers=CABECERAS_NAVEGADOR)
+                respuesta.raise_for_status()
+                html = respuesta.text
+        except requests.RequestException:
+            html = None
+    if html is not None:
+        enlazados = enlaces_de_la_pagina(html)
+        faltan = [url.rsplit("/", 1)[1] for url in EXCEL_URLS.values()
+                  if url.rsplit("/", 1)[1].casefold() not in enlazados]
+        if faltan:
+            avisos.append(f"AVISO BCRA ITC: la página ya no enlaza {', '.join(faltan)} (enlaza "
+                          f"{', '.join(sorted(enlazados)) or 'ningún .xlsx'}): revisar EXCEL_URLS")
+    return avisos
+
+
 def _guardar_hojas(hojas: dict[str, pd.DataFrame]) -> None:
     from scrapers.scraper_IED import guardar_datos_preservando_formato
     frecuencias = {nombre: ("D" if nombre.endswith(" D") else "M") for nombre in hojas}
@@ -185,6 +229,8 @@ def procesar(descargar: bool = True) -> dict[str, int]:
     if faltantes:
         raise FileNotFoundError(f"Faltan Excel BCRA válidos: {', '.join(faltantes)}")
     hojas, inventario = construir_salida(archivos)
+    for aviso in avisos_frescura(hojas["BCRA ITCRM D"]["fecha"].max(), descargar=descargar):
+        print(aviso, flush=True)
     _guardar_hojas(hojas)
     from tools.generar_codificacion import generar
     from tools.generar_codificacion import cargar_indice

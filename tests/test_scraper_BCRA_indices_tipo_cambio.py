@@ -52,5 +52,30 @@ class ScraperBCRAIndicesTests(unittest.TestCase):
         )
 
 
+class FrescuraTests(unittest.TestCase):
+    PAGINA = ('<a href="/archivos/Pdfs/PublicacionesEstadisticas/itcrm-serie.xlsx">Descargar la serie histórica (XLSX)</a>'
+              '<a href="/archivos/Pdfs/PublicacionesEstadisticas/itcnm-serie.xlsx">Descargar</a>')
+
+    def test_bajamos_los_libros_nuevos_con_el_nombre_local_de_siempre(self) -> None:
+        self.assertEqual(set(scraper.EXCEL_URLS), {"ITCRMSerie.xlsx", "ITCNMSerie.xlsx"})
+        self.assertTrue(scraper.EXCEL_URLS["ITCRMSerie.xlsx"].endswith("/itcrm-serie.xlsx"))
+        self.assertIn("revisó datos anteriores", scraper.NOTA_REVISION)
+
+    def test_sin_avisos_si_esta_al_dia_y_la_pagina_enlaza_los_libros(self) -> None:
+        avisos = scraper.avisos_frescura(pd.Timestamp("2026-12-11"), hoy=pd.Timestamp("2026-12-14"), html=self.PAGINA)
+        self.assertEqual(avisos, [])
+
+    def test_aviso_si_el_diario_quedo_viejo(self) -> None:
+        avisos = scraper.avisos_frescura(pd.Timestamp("2026-10-16"), hoy=pd.Timestamp("2026-12-12"), html=self.PAGINA)
+        self.assertEqual(len(avisos), 1)
+        self.assertIn("AVISO BCRA ITC: el ITCRM diario llega a 16/10/2026 (hace 57 días)", avisos[0])
+
+    def test_aviso_si_la_pagina_enlaza_otros_libros(self) -> None:
+        vieja = self.PAGINA.replace("itcrm-serie", "itcrm-serie-2027")
+        avisos = scraper.avisos_frescura(pd.Timestamp("2026-12-11"), hoy=pd.Timestamp("2026-12-14"), html=vieja)
+        self.assertEqual(len(avisos), 1)
+        self.assertIn("la página ya no enlaza itcrm-serie.xlsx", avisos[0])
+
+
 if __name__ == "__main__":
     unittest.main()
