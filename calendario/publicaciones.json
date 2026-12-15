@@ -1,5 +1,5 @@
 {
- "generado": "2026-12-12T14:37:16",
+ "generado": "2026-12-14T17:06:10",
  "lecturas": {
   "INDEC": {
    "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0",
@@ -18,6 +18,12 @@
    "desde": "2025-01-15",
    "hasta": "2026-12-11",
    "publicaciones": 23
+  },
+  "CICEc": {
+   "calendario": "https://cicec.ar/base-de-datos",
+   "desde": "2026-11-30",
+   "hasta": "2026-12-31",
+   "publicaciones": 2
   }
  },
  "errores": {},
@@ -2029,6 +2035,17 @@
    "calendario": "https://www.indec.gob.ar/indec/web/Calendario-Fecha-0"
   },
   {
+   "institucion": "CICEc",
+   "titulo": "Índices compuestos del ciclo económico (ICA-ARG e ILA-ARG). Octubre de 2026",
+   "fecha": "2026-11-30",
+   "hora": null,
+   "periodo": "2026-10-01",
+   "codigos": [
+    "cicec"
+   ],
+   "calendario": "https://cicec.ar/base-de-datos"
+  },
+  {
    "institucion": "INDEC",
    "titulo": "Sistema integrado de estadísticas sociales (SIES). Actualización de fuentes a diciembre de 2026",
    "fecha": "2026-12-02",
@@ -2432,6 +2449,17 @@
    "periodo": "2026-12-23",
    "codigos": [],
    "calendario": "https://www.bcra.gob.ar/normas-especiales-para-la-divulgacion-de-datos-fmi/"
+  },
+  {
+   "institucion": "CICEc",
+   "titulo": "Índices compuestos del ciclo económico (ICA-ARG e ILA-ARG). Noviembre de 2026",
+   "fecha": "2026-12-30",
+   "hora": null,
+   "periodo": "2026-11-01",
+   "codigos": [
+    "cicec"
+   ],
+   "calendario": "https://cicec.ar/base-de-datos"
   },
   {
    "institucion": "INDEC",

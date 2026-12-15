@@ -1,46 +1,7 @@
 {
- "generado": "2026-12-12T14:37:16",
+ "generado": "2026-12-14T17:06:10",
  "errores": {},
  "fuentes": [
-  {
-   "codigo": "bcra-itc",
-   "frecuencia": "D",
-   "institucion": "BCRA",
-   "en_base": "2026-10-16",
-   "series": 30,
-   "metodo": "regla",
-   "tolerancia_dias": 30,
-   "dias_desde_ultimo": 57,
-   "publicado": null,
-   "proxima": null,
-   "situacion": "posible atraso"
-  },
-  {
-   "codigo": "bcra-itc",
-   "frecuencia": "M",
-   "institucion": "BCRA",
-   "en_base": "2026-09-01",
-   "series": 43,
-   "metodo": "regla",
-   "tolerancia_dias": 75,
-   "dias_desde_ultimo": 102,
-   "publicado": null,
-   "proxima": null,
-   "situacion": "posible atraso"
-  },
-  {
-   "codigo": "iiep",
-   "frecuencia": "M",
-   "institucion": "IIEP",
-   "en_base": "2026-09-01",
-   "series": 1,
-   "metodo": "regla",
-   "tolerancia_dias": 75,
-   "dias_desde_ultimo": 102,
-   "publicado": null,
-   "proxima": null,
-   "situacion": "posible atraso"
-  },
   {
    "codigo": "ambito-dolar-blue",
    "frecuencia": "D",
@@ -49,7 +10,7 @@
    "series": 2,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": 1,
+   "dias_desde_ultimo": 3,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -62,7 +23,7 @@
    "series": 1,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": 1,
+   "dias_desde_ultimo": 3,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -75,7 +36,7 @@
    "series": 1,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": 1,
+   "dias_desde_ultimo": 3,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -88,7 +49,7 @@
    "series": 2,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": -19,
+   "dias_desde_ultimo": -17,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -97,11 +58,11 @@
    "codigo": "bcra-com3500",
    "frecuencia": "D",
    "institucion": "BCRA",
-   "en_base": "2026-12-11",
+   "en_base": "2026-12-14",
    "series": 1,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": 1,
+   "dias_desde_ultimo": 0,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -114,7 +75,7 @@
    "series": 1,
    "metodo": "regla",
    "tolerancia_dias": 75,
-   "dias_desde_ultimo": 12,
+   "dias_desde_ultimo": 14,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -123,11 +84,11 @@
    "codigo": "bcra-cotizaciones",
    "frecuencia": "D",
    "institucion": "BCRA",
-   "en_base": "2026-12-11",
+   "en_base": "2026-12-14",
    "series": 2,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": 1,
+   "dias_desde_ultimo": 0,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -140,7 +101,7 @@
    "series": 154,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": 2,
+   "dias_desde_ultimo": 4,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -167,6 +128,32 @@
    "situacion": "al día"
   },
   {
+   "codigo": "bcra-itc",
+   "frecuencia": "D",
+   "institucion": "BCRA",
+   "en_base": "2026-12-11",
+   "series": 30,
+   "metodo": "regla",
+   "tolerancia_dias": 30,
+   "dias_desde_ultimo": 3,
+   "publicado": null,
+   "proxima": null,
+   "situacion": "al día"
+  },
+  {
+   "codigo": "bcra-itc",
+   "frecuencia": "M",
+   "institucion": "BCRA",
+   "en_base": "2026-11-01",
+   "series": 43,
+   "metodo": "regla",
+   "tolerancia_dias": 75,
+   "dias_desde_ultimo": 43,
+   "publicado": null,
+   "proxima": null,
+   "situacion": "al día"
+  },
+  {
    "codigo": "bcra-mc-bc",
    "frecuencia": "M",
    "institucion": "BCRA",
@@ -174,7 +161,7 @@
    "series": 178,
    "metodo": "regla",
    "tolerancia_dias": 75,
-   "dias_desde_ultimo": 72,
+   "dias_desde_ultimo": 74,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -187,7 +174,7 @@
    "series": 1462,
    "metodo": "regla",
    "tolerancia_dias": 30,
-   "dias_desde_ultimo": 2,
+   "dias_desde_ultimo": 4,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -200,9 +187,43 @@
    "series": 13,
    "metodo": "regla",
    "tolerancia_dias": 900,
-   "dias_desde_ultimo": 710,
+   "dias_desde_ultimo": 712,
    "publicado": null,
    "proxima": null,
+   "situacion": "al día"
+  },
+  {
+   "codigo": "byma-merval",
+   "frecuencia": "D",
+   "institucion": "BYMA",
+   "en_base": "2026-12-11",
+   "series": 6,
+   "metodo": "regla",
+   "tolerancia_dias": 30,
+   "dias_desde_ultimo": 3,
+   "publicado": null,
+   "proxima": null,
+   "situacion": "al día"
+  },
+  {
+   "codigo": "cicec",
+   "frecuencia": "M",
+   "institucion": "CICEc",
+   "en_base": "2026-10-01",
+   "series": 9,
+   "metodo": "calendario",
+   "publicado": {
+    "titulo": "Índices compuestos del ciclo económico (ICA-ARG e ILA-ARG). Octubre de 2026",
+    "fecha": "2026-11-30",
+    "hora": null,
+    "periodo": "2026-10-01"
+   },
+   "proxima": {
+    "titulo": "Índices compuestos del ciclo económico (ICA-ARG e ILA-ARG). Noviembre de 2026",
+    "fecha": "2026-12-30",
+    "hora": null,
+    "periodo": "2026-11-01"
+   },
    "situacion": "al día"
   },
   {
@@ -218,6 +239,19 @@
     "hora": "10:30",
     "periodo": "2026-11-01"
    },
+   "proxima": null,
+   "situacion": "al día"
+  },
+  {
+   "codigo": "iiep",
+   "frecuencia": "M",
+   "institucion": "IIEP",
+   "en_base": "2026-11-01",
+   "series": 1,
+   "metodo": "regla",
+   "tolerancia_dias": 75,
+   "dias_desde_ultimo": 43,
+   "publicado": null,
    "proxima": null,
    "situacion": "al día"
   },
@@ -250,7 +284,7 @@
    "series": 18,
    "metodo": "regla",
    "tolerancia_dias": 75,
-   "dias_desde_ultimo": 41,
+   "dias_desde_ultimo": 43,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -263,7 +297,7 @@
    "series": 3,
    "metodo": "regla",
    "tolerancia_dias": 75,
-   "dias_desde_ultimo": 41,
+   "dias_desde_ultimo": 43,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -528,7 +562,7 @@
    "series": 1,
    "metodo": "regla",
    "tolerancia_dias": 110,
-   "dias_desde_ultimo": 102,
+   "dias_desde_ultimo": 104,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -541,7 +575,7 @@
    "series": 204,
    "metodo": "regla",
    "tolerancia_dias": 150,
-   "dias_desde_ultimo": 133,
+   "dias_desde_ultimo": 135,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
@@ -554,7 +588,7 @@
    "series": 100,
    "metodo": "regla",
    "tolerancia_dias": 75,
-   "dias_desde_ultimo": 72,
+   "dias_desde_ultimo": 74,
    "publicado": null,
    "proxima": null,
    "situacion": "al día"
