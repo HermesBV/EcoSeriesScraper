@@ -35,6 +35,30 @@ class MainTests(unittest.TestCase):
         self.assertRegex(main.version_codigo(), r"^[0-9a-f]{7}$|^desconocida$")
         self.assertEqual(main.paquetes_faltantes(), [])
 
+    def test_version_en_un_repositorio_y_en_un_worktree(self) -> None:
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as carpeta:
+            repo = Path(carpeta) / "repo"
+            comun = repo / ".git"
+            (comun / "refs" / "heads").mkdir(parents=True)
+            (comun / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+            (comun / "refs" / "heads" / "main").write_text("1234567abcdef\n", encoding="utf-8")
+            (comun / "packed-refs").write_text("89abcdef0123 refs/heads/otra\n", encoding="utf-8")
+            self.assertEqual(main.version_codigo(repo), "1234567")
+            # Worktree: .git es un archivo; HEAD en .git/worktrees/<nombre> y las ramas en la carpeta común.
+            gitdir = comun / "worktrees" / "arreglos"
+            gitdir.mkdir(parents=True)
+            (gitdir / "HEAD").write_text("ref: refs/heads/otra\n", encoding="utf-8")
+            (gitdir / "commondir").write_text("../..\n", encoding="utf-8")
+            arbol = repo / ".claude" / "worktrees" / "arreglos"
+            arbol.mkdir(parents=True)
+            (arbol / ".git").write_text(f"gitdir: {gitdir}\n", encoding="utf-8")
+            self.assertEqual(main.version_codigo(arbol), "89abcde")
+            (gitdir / "HEAD").write_text("fedcba9876543\n", encoding="utf-8")   # HEAD suelto
+            self.assertEqual(main.version_codigo(arbol), "fedcba9")
+            self.assertEqual(main.version_codigo(Path(carpeta) / "sin-git"), "desconocida")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -56,18 +56,32 @@ def paquetes_faltantes() -> list[str]:
     return [nombre for nombre in PAQUETES if find_spec(nombre) is None]
 
 
-def version_codigo() -> str:
-    """Commit en uso, leído de ``.git`` sin depender de tener git instalado."""
+def version_codigo(raiz_repo: Path | None = None) -> str:
+    """Commit en uso, leído de ``.git`` sin depender de tener git instalado.
+
+    En un worktree ``.git`` es un archivo («gitdir: …/.git/worktrees/<nombre>»): el HEAD está ahí y las
+    ramas en la carpeta común que dice su ``commondir``.
+    """
     try:
-        raiz = Path(__file__).resolve().parent / ".git"
-        cabeza = (raiz / "HEAD").read_text(encoding="utf-8").strip()
+        punto_git = (raiz_repo or Path(__file__).resolve().parent) / ".git"
+        if punto_git.is_file():
+            gitdir = Path(punto_git.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+            if not gitdir.is_absolute():
+                gitdir = (punto_git.parent / gitdir).resolve()
+        else:
+            gitdir = punto_git
+        comun = gitdir
+        if (gitdir / "commondir").is_file():
+            comun = (gitdir / (gitdir / "commondir").read_text(encoding="utf-8").strip()).resolve()
+        cabeza = (gitdir / "HEAD").read_text(encoding="utf-8").strip()
         if cabeza.startswith("ref:"):
-            referencia = raiz / cabeza.split(" ", 1)[1]
-            if referencia.is_file():
+            nombre = cabeza.split(" ", 1)[1]
+            referencia = next((d / nombre for d in (gitdir, comun) if (d / nombre).is_file()), None)
+            if referencia is not None:
                 cabeza = referencia.read_text(encoding="utf-8").strip()
             else:
-                empaquetadas = (raiz / "packed-refs").read_text(encoding="utf-8")
-                cabeza = next(l.split()[0] for l in empaquetadas.splitlines() if l.endswith(cabeza.split(" ", 1)[1]))
+                empaquetadas = (comun / "packed-refs").read_text(encoding="utf-8")
+                cabeza = next(l.split()[0] for l in empaquetadas.splitlines() if l.endswith(nombre))
         return cabeza[:7]
     except Exception:
         return "desconocida"
