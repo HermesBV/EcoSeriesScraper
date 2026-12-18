@@ -10,6 +10,7 @@ logs/                            Un log por actualización
 actualizador/                    Código: mapeo.py (fuente→destino), plan.py, excel_com.py, respaldo.py
 herramientas/verificar_mapeo.py  Control del mapeo contra los valores ya cargados
 herramientas/reparar_rangos_comex.py  Una sola vez (31/10/2026): AC del cuadro anual de COMEX pasó de rangos fijos hasta la fila 902 a columnas enteras
+herramientas/corregir_deflactores.py  Una sola vez (18/12/2026, pedido de J. Waldman): Salarios AA:AH deflactan con el IPC del mes siguiente (base IPC!$B$889) y Fiscal K multiplica todo por IPC!$F$990. Idempotente; los meses nuevos copian la fórmula corregida
 ```
 
 ## Uso
