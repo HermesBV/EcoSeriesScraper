@@ -191,6 +191,7 @@ UBICACION = {
     "Coeficientes de actualización": (_D, "Indexación"),
     # Finanzas públicas
     "Recaudación tributaria": (_F, "Recaudación tributaria"),
+    "Transferencias automáticas a provincias": (_F, "Recaudación tributaria"),
     "Cuenta ahorro-inversión-financiamiento (base caja)": (_F, "Cuenta ahorro-inversión-financiamiento"),
     "Cuenta ahorro-inversión-financiamiento (base devengado)": (_F, "Cuenta ahorro-inversión-financiamiento"),
     "Informe mensual de ingresos y gastos (IMIG)": (_F, "Cuenta ahorro-inversión-financiamiento"),
