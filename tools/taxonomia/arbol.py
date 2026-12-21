@@ -123,6 +123,8 @@ UBICACION = {
     "Pozos y metros perforados": (_A, "Agro, pesca y energía"),
     "Producción agrícola": (_A, "Agro, pesca y energía"),
     "Ocupación hotelera": (_A, "Comercio y servicios"),
+    "Patentamientos de automotores": (_A, "Comercio y servicios"),
+    "Transferencias de automotores usados": (_A, "Comercio y servicios"),
     "Servicios públicos": (_A, "Comercio y servicios"),
     "Ventas en autoservicios mayoristas": (_A, "Comercio y servicios"),
     "Ventas en centros de compras": (_A, "Comercio y servicios"),
