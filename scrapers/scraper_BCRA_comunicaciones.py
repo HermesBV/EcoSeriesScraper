@@ -81,7 +81,7 @@ def crear_sesion() -> requests.Session:
         allowed_methods=frozenset({"GET", "POST"}),
     )
     sesion = requests.Session()
-    sesion.headers.update({"User-Agent": "EcoSeriesScraper/1.0 (datos públicos BCRA)"})
+    sesion.headers.update({"User-Agent": "SeriesScraper/1.0"})      # ASCII: con «ú» el BCRA responde 403
     sesion.mount("https://", HTTPAdapter(max_retries=reintentos))
     return sesion
 
